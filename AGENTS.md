@@ -15,3 +15,10 @@ The `docs/` folder is the single source of truth for this project.
 - Never add Claude or any AI agent as a contributor or author.
 - Do not add `Co-Authored-By` trailers, "Generated with" lines, or any agent attribution to commits, pull requests, issues, or code comments.
 - Commits are authored only by the configured git user.
+
+## Environment files
+
+- Backend and frontend each have their own env file. Never share one.
+- Backend: `backend/.env`, template `backend/.env.example`.
+- Frontend: `frontend/.env.local`, template `frontend/.env.example`.
+- Never commit real env files. Commit only the `.env.example` templates, and update them when you add a variable.

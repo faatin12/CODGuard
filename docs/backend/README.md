@@ -57,7 +57,7 @@ Full call flow and agent setup: [integration/README.md](../integration/README.md
 
 ## Security and Privacy
 
-- `.env` holds `SECRET_KEY`, `PHONE_ENC_KEY` (Fernet), `PHONE_HASH_KEY`, `OPENROUTER_API_KEY`, `RETELL_API_KEY`, `RETELL_AGENT_ID`, `DATABASE_URL`. Never commit `.env`; commit `.env.example`.
+- `backend/.env` (separate from the frontend's env) holds `SECRET_KEY`, `PHONE_ENC_KEY` (Fernet), `PHONE_HASH_KEY`, `OPENROUTER_API_KEY`, `RETELL_API_KEY`, `RETELL_AGENT_ID`, `DATABASE_URL`. Never commit `.env`; commit `backend/.env.example`.
 - The API never returns a full phone number. It returns the masked form only. The decrypted phone is used only inside `retell.py`.
 - Store webhook: `POST /api/hooks/orders/<webhook_token>`. Validate the payload with a serializer and rate-limit with DRF throttling.
 - `DEBUG=False` on the VPS. `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `CSRF_TRUSTED_ORIGINS=[vercel domain]`.

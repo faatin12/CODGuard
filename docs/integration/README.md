@@ -16,11 +16,10 @@ Browser <──> Retell (web call audio, using access_token from Django)
 ### Repo layout
 
 ```
-backend/   Django (see docs/backend/)
-frontend/  Next.js (see docs/frontend/)
+backend/   Django (see docs/backend/), own .env and .env.example
+frontend/  Next.js (see docs/frontend/), own .env.local and .env.example
 docs/
 docker-compose.yml
-.env.example
 README.md
 ```
 
