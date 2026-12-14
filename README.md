@@ -4,7 +4,7 @@ Helps online sellers in Bangladesh decide, before dispatch, whether to ship an o
 
 ## Aethermind 2026
 
-- Team: [name] | Category: 2.3 Daily Goods (FMCG) and Retail
+- Team: FIEAS | Category: 2.3 Daily Goods (FMCG) and Retail
 - SDG: Target 8.3
 - Live app: [link] | Deck: [link] | Video: [link]
 
@@ -91,10 +91,6 @@ The return-risk model, address scoring and the recommendation method are our own
 All AI-assisted outputs were reviewed, evaluated, and modified by the development team where necessary.
 
 The development team is responsible for the final implementation, testing, and functionality of the project.
-
-## Team
-
-[Name, role, GitHub username]
 
 ## License
 
