@@ -3,9 +3,9 @@
 ### Stack
 
 - Next.js (App Router, TypeScript)
-- Tailwind + shadcn/ui
+- Tailwind + shadcn/ui (set up with `npx shadcn@latest init`; add components with `npx shadcn@latest add <name>`, which copies them into `components/ui/`)
 - SWR for data fetching
-- Recharts for the EV bar chart and the dashboard
+- Recharts through the shadcn `Chart` component, for the EV bar chart and the dashboard
 - `retell-client-js-sdk` for web calls
 - `next/font` with **Hind Siliguri** or **Noto Sans Bengali** for Bangla text
 
@@ -67,7 +67,7 @@ A second button, "Call buyer's phone", uses `mode:"phone"`. Show it only when th
 
 ### Components
 
-Use shadcn components as they are: Button, Card, Tabs, Input, Textarea, Badge, Table, Dialog, Toast. Custom components:
+Use shadcn components as they are: Button, Card, Tabs, Input, Textarea, Label, Select, Badge, Table, Dialog, Alert (the "uncertain, your call" banner), Skeleton (loading states), Chart, Sonner (toasts; shadcn's old Toast component is deprecated). Do not edit files in `components/ui/` unless a fix is needed; build on top of them. Custom components:
 
 - `RiskBadge`
 - `ActionCard`
@@ -80,6 +80,6 @@ Use shadcn components as they are: Button, Card, Tabs, Input, Textarea, Badge, T
 ### Quality floor
 
 - Works at a 375 px width. Sellers use phones; judges use laptops.
-- Every button has a loading state, and every API error shows a toast. No silent failures during the demo.
+- Every button has a loading state, and every API error shows a Sonner toast. No silent failures during the demo.
 - Accessibility: labelled inputs, focus states, color is never the only risk signal (always include text).
 - Bangla text uses `lang="bn"` on its element so the font and screen readers handle it correctly.
