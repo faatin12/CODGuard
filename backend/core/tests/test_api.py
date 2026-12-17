@@ -1,0 +1,200 @@
+import io
+import json
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+
+from core import demo, services
+from core.models import Assessment, Order, Seller
+
+
+def make_seller(email, control_share=0.0) -> Seller:
+    user = get_user_model().objects.create_user(email.split("@")[0], email, "pw-123456!")
+    return Seller.objects.create(user=user, shop_name=f"Shop {email}", control_share=control_share)
+
+
+ORDER = {"name": "Rakib", "phone": "01712345678", "address": "House 12, Road 5, Dhanmondi, Dhaka",
+         "product": "panjabi", "price": 1200}
+
+
+@override_settings(OPENROUTER_API_KEY="", DEMO_MODE=True)
+class ApiTestCase(TestCase):
+    def setUp(self):
+        self.seller = make_seller("a@example.com")
+        self.client = APIClient()
+        self.client.force_authenticate(self.seller.user)
+
+    def create(self, **overrides):
+        resp = self.client.post("/api/orders", {**ORDER, **overrides}, format="json")
+        self.assertEqual(resp.status_code, 201, resp.content)
+        return resp.json()
+
+
+class AuthTests(ApiTestCase):
+    def test_unauthenticated_gets_401(self):
+        self.assertEqual(APIClient().get("/api/orders").status_code, 401)
+
+    def test_login_by_email_with_csrf(self):
+        client = APIClient(enforce_csrf_checks=True)
+        client.get("/api/auth/csrf")
+        token = client.cookies["csrftoken"].value
+        resp = client.post("/api/auth/login", {"email": "A@example.com", "password": "pw-123456!"},
+                           format="json", HTTP_X_CSRFTOKEN=token)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json()["seller"]["shop_name"], "Shop a@example.com")
+        me = client.get("/api/auth/me").json()
+        self.assertTrue(me["demo_mode"])
+
+    def test_bad_password(self):
+        resp = APIClient().post("/api/auth/login", {"email": "a@example.com", "password": "nope"}, format="json")
+        self.assertEqual(resp.status_code, 400)
+
+
+class OrderFlowTests(ApiTestCase):
+    def test_create_returns_assessment_with_masked_phone(self):
+        order = self.create(raw_text="Buyer: ঠিক আছে নিব, 01712345678")
+        self.assertEqual(order["source"], "paste")
+        self.assertEqual(order["buyer"]["phone_masked"], "01X****678")
+        self.assertNotIn("01712345678", json.dumps(order))
+        a = order["assessment"]
+        self.assertIn(a["recommended"], ("ship", "call", "advance"))
+        self.assertEqual(len(a["reasons"]), 3)
+        self.assertTrue(all(r["bn"] and r["en"] for r in a["reasons"]))
+        self.assertEqual((order["district"], order["thana"]), ("Dhaka", "Dhanmondi"))
+
+    def test_decision_override_and_outcome(self):
+        order = self.create()
+        rec = order["assessment"]["recommended"]
+        other = "advance" if rec != "advance" else "ship"
+        resp = self.client.post(f"/api/orders/{order['id']}/decision", {"action": other, "note": "know her"},
+                                format="json")
+        self.assertTrue(resp.json()["assessment"]["overridden"])
+        if other == "advance":
+            resp = self.client.post(f"/api/orders/{order['id']}/advance", {"payment_id": "BK123"}, format="json")
+            self.assertEqual(resp.json()["status"], "shipped")
+        resp = self.client.post(f"/api/orders/{order['id']}/outcome", {"outcome": "returned"}, format="json")
+        self.assertEqual(resp.json()["status"], "returned")
+        # A closed order cannot take a new decision.
+        resp = self.client.post(f"/api/orders/{order['id']}/decision", {"action": "ship"}, format="json")
+        self.assertEqual(resp.status_code, 409)
+
+    def test_history_changes_next_assessment(self):
+        first = self.create()
+        self.client.post(f"/api/orders/{first['id']}/outcome", {"outcome": "returned"}, format="json")
+        second = self.create()
+        self.assertEqual(second["buyer"]["prior_returns"], 1)
+        self.assertGreater(second["assessment"]["p_return"], first["assessment"]["p_return"])
+
+    def test_control_orders_hide_assessment(self):
+        self.seller.control_share = 1.0
+        self.seller.save()
+        order = self.create()
+        self.assertTrue(order["is_control"])
+        self.assertIsNone(order["assessment"])
+        self.assertTrue(Assessment.objects.filter(order_id=order["id"]).exists())
+
+    def test_demo_sample_phone_never_control(self):
+        self.seller.control_share = 1.0
+        self.seller.save()
+        self.assertFalse(self.create(phone=demo.SAMPLES["B"]["phone"])["is_control"])
+
+    def test_invalid_phone(self):
+        resp = self.client.post("/api/orders", {**ORDER, "phone": "12345"}, format="json")
+        self.assertEqual(resp.status_code, 400)
+
+    def test_extract_endpoint_saves_nothing(self):
+        resp = self.client.post("/api/orders/extract", {"text": demo.SAMPLES["C"]["chat"]}, format="json")
+        self.assertEqual(resp.json()["fields"]["phone"], demo.SAMPLES["C"]["phone"])
+        self.assertEqual(resp.json()["fields"]["price"], 3500)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_review_filter(self):
+        order = self.create()
+        Assessment.objects.filter(order_id=order["id"]).update(uncertain=True)
+        ids = [o["id"] for o in self.client.get("/api/orders?review=1").json()["results"]]
+        self.assertEqual(ids, [order["id"]])
+        self.client.post(f"/api/orders/{order['id']}/decision", {"action": "ship"}, format="json")
+        self.assertEqual(self.client.get("/api/orders?review=1").json()["count"], 0)
+
+    def test_call_without_retell_config(self):
+        order = self.create()
+        with override_settings(RETELL_API_KEY=""):
+            resp = self.client.post(f"/api/orders/{order['id']}/calls", {"mode": "web"}, format="json")
+        self.assertEqual(resp.status_code, 503)
+
+    def test_accept_corrected_address(self):
+        order = self.create(address="Bogura, near the bazar")
+        resp = self.client.post(f"/api/orders/{order['id']}/address",
+                                {"address": "House 3, Satmatha, Bogura"}, format="json")
+        self.assertEqual(resp.json()["thana"], "Satmatha")
+
+
+class IsolationTests(ApiTestCase):
+    def test_seller_cannot_read_other_sellers_orders(self):
+        other = make_seller("b@example.com")
+        theirs = services.create_order(other, dict(ORDER), source="form")
+        self.assertEqual(self.client.get(f"/api/orders/{theirs.pk}").status_code, 404)
+        self.assertEqual(self.client.post(f"/api/orders/{theirs.pk}/outcome", {"outcome": "delivered"},
+                                          format="json").status_code, 404)
+        self.assertEqual(self.client.get("/api/orders").json()["count"], 0)
+
+    def test_same_phone_is_a_different_buyer_per_seller(self):
+        other = make_seller("b@example.com")
+        mine = services.create_order(self.seller, dict(ORDER), source="form")
+        theirs = services.create_order(other, dict(ORDER), source="form")
+        self.assertNotEqual(mine.buyer_id, theirs.buyer_id)
+
+
+class EntryPointTests(ApiTestCase):
+    def test_all_four_sources_produce_an_assessment(self):
+        self.create()  # form
+        self.create(raw_text="Buyer: nibo")  # paste
+        csv_file = SimpleUploadedFile("orders.csv", (
+            "name,phone,address,product,price\n"
+            "Mim,01912000103,\"Kandirpar, Cumilla\",kurti,950\n"
+            "Bad,123,x,y,100\n").encode(), content_type="text/csv")
+        resp = self.client.post("/api/orders/import", {"file": csv_file}, format="multipart")
+        self.assertEqual(resp.json()["created"], 1)
+        self.assertEqual(resp.json()["errors"][0]["row"], 3)
+        hook = APIClient().post(f"/api/hooks/orders/{self.seller.webhook_token}", ORDER, format="json")
+        self.assertEqual(hook.status_code, 201)
+        self.assertEqual(APIClient().post("/api/hooks/orders/wrong-token", ORDER, format="json").status_code, 404)
+
+        sources = set(Order.objects.values_list("source", flat=True))
+        self.assertEqual(sources, {"form", "paste", "csv", "webhook"})
+        self.assertFalse(Order.objects.filter(assessment__isnull=True).exists())
+
+    def test_outcomes_csv(self):
+        order = self.create()
+        csv_file = SimpleUploadedFile("out.csv", io.BytesIO(
+            f"order_id,outcome,phone_last3\n{order['id']},delivered,678\n999,returned,\n".encode()).read())
+        resp = self.client.post("/api/orders/outcomes/import", {"file": csv_file}, format="multipart")
+        self.assertEqual(resp.json()["updated"], 1)
+        self.assertEqual(resp.json()["errors"], [{"row": 3, "msg": "order_not_found"}])
+
+
+class ReportTests(ApiTestCase):
+    def test_summary_and_simulate(self):
+        for _ in range(3):
+            o = self.create()
+            self.client.post(f"/api/orders/{o['id']}/decision", {"action": "ship"}, format="json")
+        resp = self.client.post("/api/demo/simulate-outcomes")
+        self.assertEqual(resp.json()["updated"], 3)
+        s = self.client.get("/api/reports/summary").json()
+        self.assertEqual(s["orders"], 3)
+        self.assertEqual(s["delivered"] + s["returned"], 3)
+        self.assertEqual(s["actions"]["ship"], 3)
+
+    @override_settings(DEMO_MODE=False)
+    def test_simulate_hidden_outside_demo(self):
+        self.assertEqual(self.client.post("/api/demo/simulate-outcomes").status_code, 404)
+
+    def test_settings_patch_and_learned(self):
+        resp = self.client.patch("/api/seller/settings", {"return_cost": 165, "p_confirm_default": 2},
+                                 format="json")
+        self.assertEqual(resp.status_code, 400)
+        resp = self.client.patch("/api/seller/settings", {"return_cost": 165}, format="json")
+        self.assertEqual(resp.json()["return_cost"], 165)
+        self.assertEqual(resp.json()["learned"]["n"], {"a": 0, "p_c": 0, "b": 0, "p_a": 0})

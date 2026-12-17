@@ -1,0 +1,163 @@
+from django.db.models import Count, OuterRef, Prefetch, Subquery
+from django.db.models.functions import Coalesce
+from rest_framework import serializers
+
+from decision.ev import risk_level
+
+from .models import Assessment, CallAttempt, Order, Seller
+
+ACTIONS = Assessment.Action.values
+
+
+# ---------------------------------------------------------------- output
+
+
+def _prior_count(status: str):
+    """Count of the same buyer's other orders with this status."""
+    sub = (
+        Order.objects.filter(buyer=OuterRef("buyer"), status=status)
+        .exclude(pk=OuterRef("pk"))
+        .order_by()
+        .values("buyer")
+        .annotate(c=Count("id"))
+        .values("c")[:1]
+    )
+    return Coalesce(Subquery(sub), 0)
+
+
+def order_queryset():
+    """Everything OrderSerializer needs, in a fixed number of queries."""
+    return (
+        Order.objects.select_related("buyer", "assessment", "seller")
+        .prefetch_related(Prefetch("calls", queryset=CallAttempt.objects.order_by("-created_at", "-id")))
+        .annotate(
+            prior_delivered=_prior_count(Order.Status.DELIVERED),
+            prior_returns=_prior_count(Order.Status.RETURNED),
+        )
+    )
+
+
+class OrderSerializer(serializers.ModelSerializer):
+    buyer = serializers.SerializerMethodField()
+    assessment = serializers.SerializerMethodField()
+    latest_call = serializers.SerializerMethodField()
+    profit = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Order
+        fields = ["id", "source", "status", "buyer", "product", "quantity", "price", "profit", "address_raw",
+                  "district", "thana", "is_control", "assessment", "latest_call", "advance_payment_id",
+                  "created_at"]
+
+    def get_buyer(self, o):
+        return {
+            "name": o.buyer.name,
+            "phone_masked": o.buyer.phone_masked,
+            "prior_delivered": getattr(o, "prior_delivered", 0),
+            "prior_returns": getattr(o, "prior_returns", 0),
+        }
+
+    def get_profit(self, o):
+        return o.profit if o.profit is not None else o.seller.default_margin
+
+    def get_assessment(self, o):
+        # Control orders never show the recommendation: that keeps the pilot comparison valid.
+        a = getattr(o, "assessment", None)
+        if a is None or o.is_control:
+            return None
+        return {
+            "p_return": a.p_return,
+            "risk_level": risk_level(a.p_return),
+            "ev": {"ship": a.ev_ship, "call": a.ev_call, "advance": a.ev_adv},
+            "recommended": a.recommended,
+            "uncertain": a.uncertain,
+            "reasons": [{k: r[k] for k in ("code", "bn", "en")} for r in a.reasons],
+            "final_action": a.final_action,
+            "overridden": a.overridden,
+        }
+
+    def get_latest_call(self, o):
+        calls = list(o.calls.all())
+        if not calls:
+            return None
+        c = calls[0]
+        return {"mode": c.mode, "status": c.status, "outcome": c.outcome, "corrected_address": c.corrected_address}
+
+
+class SellerSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Seller
+        fields = ["shop_name", "default_margin", "return_cost", "call_cost", "advance_amount",
+                  "p_confirm_default", "p_return_after_call", "p_pay_advance_default", "p_return_after_adv",
+                  "uncertain_band", "control_share", "webhook_token"]
+        read_only_fields = ["webhook_token"]
+        extra_kwargs = {
+            "default_margin": {"min_value": 0},
+            "return_cost": {"min_value": 0},
+            "call_cost": {"min_value": 0},
+            "advance_amount": {"min_value": 0},
+            "uncertain_band": {"min_value": 0},
+            **{f: {"min_value": 0.0, "max_value": 1.0} for f in
+               ("p_confirm_default", "p_return_after_call", "p_pay_advance_default", "p_return_after_adv",
+                "control_share")},
+        }
+
+
+# ---------------------------------------------------------------- input
+
+
+class LoginSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField()
+
+
+class ExtractSerializer(serializers.Serializer):
+    text = serializers.CharField(max_length=10_000)
+
+
+class OrderInputSerializer(serializers.Serializer):
+    """Shared by the form/paste endpoint, CSV rows and the store webhook."""
+    name = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    phone = serializers.CharField(max_length=40)
+    address = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+    product = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+    price = serializers.FloatField(min_value=1, max_value=10_000_000)
+    profit = serializers.FloatField(required=False, allow_null=True, default=None)
+    quantity = serializers.IntegerField(min_value=1, max_value=1000, required=False, default=1)
+
+    def validate_phone(self, value):
+        from .crypto import normalize_phone
+
+        phone = normalize_phone(value)
+        if not phone:
+            raise serializers.ValidationError("Not a Bangladesh mobile number.")
+        return phone
+
+
+class OrderCreateSerializer(OrderInputSerializer):
+    raw_text = serializers.CharField(max_length=10_000, required=False, allow_blank=True, allow_null=True)
+
+
+class DecisionSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=ACTIONS)
+    note = serializers.CharField(max_length=300, required=False, allow_blank=True, default="")
+
+
+class CallSerializer(serializers.Serializer):
+    mode = serializers.ChoiceField(choices=CallAttempt.Mode.values)
+
+
+class AdvanceSerializer(serializers.Serializer):
+    payment_id = serializers.CharField(max_length=100)
+
+
+class OutcomeSerializer(serializers.Serializer):
+    outcome = serializers.ChoiceField(choices=[Order.Status.DELIVERED, Order.Status.RETURNED])
+
+
+class AddressSerializer(serializers.Serializer):
+    address = serializers.CharField(max_length=500)
+
+
+class FileSerializer(serializers.Serializer):
+    file = serializers.FileField()

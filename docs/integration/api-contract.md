@@ -1,6 +1,10 @@
 # API Contract
 
-All endpoints are under `/api/`. JSON. Session auth with CSRF, except the two webhooks. Phones are always masked in responses.
+All endpoints are under `/api/`, **without a trailing slash**. JSON. Session auth with CSRF, except the two webhooks. Stored phones are always masked in responses (`01X****678`); only `orders/extract` echoes the phone the seller just pasted.
+
+- Not logged in → `401`. Validation error → `400` with DRF's `{field: [messages]}`. Action not allowed in the order's current state → `409 {"error": "<code>"}` (`order_closed`, `order_not_callable`, `order_cancelled`, `phone_calls_disabled`, ...).
+- Lists are paginated: `{count, next, previous, results}`, 50 per page, `?page=2`.
+- `GET /api/health` → `{ok: true}` (no auth), for uptime checks.
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
@@ -8,16 +12,17 @@ All endpoints are under `/api/`. JSON. Session auth with CSRF, except the two we
 | POST | `auth/login` | `{email, password}` | `{user, seller}` |
 | POST | `auth/logout` | — | 204 |
 | GET | `auth/me` | — | `{user, seller, demo_mode, phone_calls_enabled}` |
-| GET / PATCH | `seller/settings` | settings fields | settings + `learned: {a, p_c, b, p_a, n}` |
-| POST | `orders/extract` | `{text}` | `{fields:{name, phone, address, product, price}, missing:[...]}` (nothing saved) |
-| POST | `orders` | `{name, phone, address, product, price, profit?, raw_text?}` | `Order` |
-| POST | `orders/import` | multipart CSV | `{created, errors:[{row, msg}]}` |
+| GET / PATCH | `seller/settings` | settings fields | settings + `webhook_token` + `learned: {a, p_c, b, p_a, n: {a, p_c, b, p_a}, min_n}` (a rate is `null` until there is data) |
+| POST | `orders/extract` | `{text}` | `Extracted` (nothing saved) |
+| POST | `orders` | `{name, phone, address, product, price, profit?, quantity?, raw_text?}` | `Order` (201). Source is `paste` when `raw_text` is given, else `form`. |
+| POST | `orders/import` | multipart `file`: CSV with header `name,phone,address,product,price[,profit,quantity]`, max 500 rows | `{created, errors:[{row, msg}]}` (row 1 = header) |
 | GET | `orders?status=&recommended=&review=1` | — | `Order[]` (paginated) |
 | GET | `orders/{id}` | — | `Order` |
 | POST | `orders/{id}/decision` | `{action, note?}` | `Order` |
-| POST | `orders/{id}/calls` | `{mode: "web" \| "phone"}` | `{call_id, access_token?}` |
+| POST | `orders/{id}/calls` | `{mode: "web" \| "phone"}` | `{call_id, access_token?}` (201). 503 `calls_not_configured` without Retell keys; 409 `phone_calls_disabled`. |
 | POST | `orders/{id}/advance` | `{payment_id}` | `Order` |
 | POST | `orders/{id}/outcome` | `{outcome: "delivered" \| "returned"}` | `Order` |
+| POST | `orders/{id}/address` | `{address}` | `Order` (accepts a corrected address from a call; not re-assessed) |
 | POST | `orders/outcomes/import` | multipart CSV `phone_last3?, order_id, outcome` | `{updated, errors}` |
 | GET | `reports/summary?from=&to=` | — | `Summary` |
 | POST | `demo/simulate-outcomes` | — | `{updated}` (only when `DEMO_MODE`) |
@@ -30,7 +35,7 @@ type Order = {
   id: number; source: "paste" | "form" | "csv" | "webhook";
   status: "new" | "assessed" | "calling" | "awaiting_advance" | "shipped" | "delivered" | "returned" | "cancelled";
   buyer: { name: string; phone_masked: string; prior_delivered: number; prior_returns: number };
-  product: string; price: number; profit: number;
+  product: string; quantity: number; price: number; profit: number; // profit falls back to the seller's default margin
   address_raw: string; district: string | null; thana: string | null;
   is_control: boolean;
   assessment: null | {
@@ -47,10 +52,23 @@ type Order = {
 type Summary = {
   orders: number; delivered: number; returned: number; return_rate: number;
   control_return_rate: number | null; est_saved: number;
+  est_saved_method: "control" | "expected"; // control: (control rate − CODGuard rate) × resolved orders × return cost, once both groups have 5+ outcomes; expected: sum of (EV of chosen action − EV of shipping)
   actions: Record<Action, number>; overrides: number;
   advance_by_district: { district: string; asked: number; total: number }[];
 };
 ```
+
+```ts
+type Extracted = {
+  fields: { name: string; phone: string; address: string; product: string; price: number | null; quantity: number };
+  missing: ("name" | "phone" | "address" | "product" | "price")[];
+  other_phones: string[];  // extra numbers found in the chat
+  address_quality: { score: number; weak: boolean; district: string | null; thana: string | null };
+  llm_used: boolean;       // false = regex-only fallback
+};
+```
+
+`return_rate` covers CODGuard (non-control) orders: returned / (delivered + returned). `control_return_rate` is the same for control orders.
 
 For **control orders** (`is_control`), the API sets `assessment` to null in responses. The seller handles them as usual. This is what makes the pilot comparison valid.
 

@@ -47,7 +47,7 @@ docs/      build plan and decisions
 
 ## Running locally
 
-[To be added once the backend and frontend are scaffolded.]
+Backend: see [Local Setup](docs/backend/README.md#local-setup-windows-powershell).
 
 ## Privacy
 

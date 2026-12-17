@@ -39,7 +39,7 @@ Do not add a global state library. Server state lives in SWR; the language choic
 | Route | Purpose | Key parts |
 |---|---|---|
 | `/login` | Session login | Email and password. A "Use demo account" button fills the demo credentials (only when the `NEXT_PUBLIC_DEMO` env var is set). |
-| `/orders/new` | Create an order | 3 tabs: **Paste chat** (textarea → "Extract" → editable fields), **Form**, **CSV upload**. Paste tab has "Sample A / B / C" buttons that fill the demo chats. Submit → redirect to the order page. |
+| `/orders/new` | Create an order | 3 tabs: **Paste chat** (textarea → "Extract" → editable fields), **Form**, **CSV upload**. Paste tab has "Sample A / B / C" buttons that fill the demo chats (copy the exact text from `backend/core/demo.py`; the demo history and control-group exemption depend on those phones). Submit → redirect to the order page. |
 | `/orders/[id]` | The core screen | Risk badge (low/medium/high plus %), **recommended action card** with 3 Bangla reasons, EV bar chart for the 3 options, an "uncertain, your call" banner, action buttons: Ship / Call / Ask advance, an override note field. Below: call panel, advance panel, outcome buttons (Delivered / Returned), event timeline. |
 | `/orders` | List | Filters for status and recommended action. A **Review** tab shows uncertain orders and orders waiting on a call or advance. Phones shown masked. |
 | `/dashboard` | Savings report | Cards: orders, returns, return rate, ৳ saved (estimate). Bar chart of actions taken. Control vs CODGuard return rate. Label: "Sample data" when in demo mode. A "Simulate outcomes" button (demo mode only). |

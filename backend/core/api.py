@@ -1,0 +1,354 @@
+"""DRF views for the API contract in docs/integration/api-contract.md."""
+
+import csv
+import io
+import json
+import logging
+
+from django.conf import settings
+from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
+from django.utils.decorators import method_decorator
+from django.utils.dateparse import parse_date
+from django.views.decorators.csrf import csrf_exempt, csrf_protect, ensure_csrf_cookie
+from rest_framework import status
+from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.pagination import PageNumberPagination
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
+
+from ai import extract as extract_mod
+from ai import retell
+
+from . import serializers as s
+from . import services
+from .models import CallAttempt, Order, Seller
+from .simulate import simulate_outcomes
+
+log = logging.getLogger(__name__)
+
+MAX_CSV_ROWS = 500
+
+
+def _error(code: str, http=status.HTTP_409_CONFLICT, **extra) -> Response:
+    return Response({"error": code, **extra}, status=http)
+
+
+def _user_payload(user) -> dict:
+    seller = getattr(user, "seller", None)
+    return {
+        "user": {"id": user.pk, "email": user.email},
+        "seller": {"id": seller.pk, "shop_name": seller.shop_name} if seller else None,
+    }
+
+
+# ---------------------------------------------------------------- base
+
+
+class SellerView(APIView):
+    """Every seller-facing view starts from request.user.seller. No other way to reach orders."""
+
+    def get_seller(self) -> Seller:
+        seller = getattr(self.request.user, "seller", None)
+        if seller is None:
+            raise PermissionDenied("This account has no seller profile.")
+        return seller
+
+    def orders(self):
+        return s.order_queryset().filter(seller=self.get_seller())
+
+    def get_order(self, pk) -> Order:
+        return get_object_or_404(self.orders(), pk=pk)
+
+    def order_response(self, order: Order, http=status.HTTP_200_OK) -> Response:
+        fresh = self.get_order(order.pk)
+        return Response(s.OrderSerializer(fresh).data, status=http)
+
+
+# ---------------------------------------------------------------- auth
+
+
+@method_decorator(ensure_csrf_cookie, name="get")
+class CsrfView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@method_decorator(csrf_protect, name="post")
+class LoginView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        data = s.LoginSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        email, password = data.validated_data["email"], data.validated_data["password"]
+        account = get_user_model().objects.filter(email__iexact=email).first()
+        user = authenticate(request, username=account.get_username(), password=password) if account else None
+        if user is None:
+            return _error("invalid_credentials", status.HTTP_400_BAD_REQUEST)
+        login(request, user)
+        return Response(_user_payload(user))
+
+
+class LogoutView(APIView):
+    def post(self, request):
+        logout(request)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MeView(APIView):
+    def get(self, request):
+        return Response({
+            **_user_payload(request.user),
+            "demo_mode": settings.DEMO_MODE,
+            "phone_calls_enabled": settings.PHONE_CALLS_ENABLED,
+        })
+
+
+# ---------------------------------------------------------------- seller settings
+
+
+class SettingsView(SellerView):
+    def _payload(self, seller):
+        learned = services.learned_params(seller)
+        return {**s.SellerSettingsSerializer(seller).data, "learned": learned}
+
+    def get(self, request):
+        return Response(self._payload(self.get_seller()))
+
+    def patch(self, request):
+        seller = self.get_seller()
+        ser = s.SellerSettingsSerializer(seller, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        ser.save()
+        return Response(self._payload(seller))
+
+
+# ---------------------------------------------------------------- orders
+
+
+class ExtractView(SellerView):
+    def post(self, request):
+        data = s.ExtractSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        return Response(extract_mod.extract(data.validated_data["text"]))
+
+
+class OrdersView(SellerView):
+    def get(self, request):
+        qs = self.orders()
+        q = request.query_params
+        if q.get("status"):
+            qs = qs.filter(status=q["status"])
+        if q.get("recommended"):
+            qs = qs.filter(assessment__recommended=q["recommended"], is_control=False)
+        if q.get("review") in {"1", "true"}:
+            qs = services.review_only(qs)
+        paginator = PageNumberPagination()
+        page = paginator.paginate_queryset(qs, request, view=self)
+        return paginator.get_paginated_response(s.OrderSerializer(page, many=True).data)
+
+    def post(self, request):
+        data = s.OrderCreateSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        fields = dict(data.validated_data)
+        raw_text = fields.pop("raw_text", None) or None
+        order = services.create_order(self.get_seller(), fields, source="paste" if raw_text else "form",
+                                      raw_text=raw_text)
+        return self.order_response(order, status.HTTP_201_CREATED)
+
+
+class OrderDetailView(SellerView):
+    def get(self, request, pk):
+        return Response(s.OrderSerializer(self.get_order(pk)).data)
+
+
+class _OrderAction(SellerView):
+    serializer_class = None
+
+    def post(self, request, pk):
+        order = self.get_order(pk)
+        data = self.serializer_class(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            result = self.act(order, data.validated_data)
+        except services.ServiceError as exc:
+            return _error(str(exc))
+        return result if isinstance(result, Response) else self.order_response(order)
+
+
+class DecisionView(_OrderAction):
+    serializer_class = s.DecisionSerializer
+
+    def act(self, order, d):
+        services.apply_decision(order, d["action"], d.get("note", ""))
+
+
+class CallView(_OrderAction):
+    serializer_class = s.CallSerializer
+
+    def act(self, order, d):
+        try:
+            call, token = services.start_call(order, d["mode"])
+        except retell.RetellNotConfigured:
+            return _error("calls_not_configured", status.HTTP_503_SERVICE_UNAVAILABLE)
+        except services.ServiceError:
+            raise
+        except Exception:
+            log.exception("Retell call creation failed for order %s", order.pk)
+            return _error("call_provider_error", status.HTTP_502_BAD_GATEWAY)
+        return Response({"call_id": call.retell_call_id, "access_token": token}, status=status.HTTP_201_CREATED)
+
+
+class AdvanceView(_OrderAction):
+    serializer_class = s.AdvanceSerializer
+
+    def act(self, order, d):
+        services.record_advance(order, d["payment_id"])
+
+
+class OutcomeView(_OrderAction):
+    serializer_class = s.OutcomeSerializer
+
+    def act(self, order, d):
+        services.record_outcome(order, d["outcome"])
+
+
+class AddressView(_OrderAction):
+    serializer_class = s.AddressSerializer
+
+    def act(self, order, d):
+        services.update_address(order, d["address"])
+
+
+# ---------------------------------------------------------------- CSV
+
+
+def _read_csv(upload) -> list[dict]:
+    text = upload.read().decode("utf-8-sig", errors="replace")
+    reader = csv.DictReader(io.StringIO(text))
+    return [{(k or "").strip().lower(): (v or "").strip() for k, v in row.items()} for row in reader]
+
+
+class OrdersImportView(SellerView):
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        upload = s.FileSerializer(data=request.data)
+        upload.is_valid(raise_exception=True)
+        rows = _read_csv(upload.validated_data["file"])
+        if len(rows) > MAX_CSV_ROWS:
+            return _error("too_many_rows", status.HTTP_400_BAD_REQUEST, max=MAX_CSV_ROWS)
+        seller, created, errors = self.get_seller(), 0, []
+        for i, row in enumerate(rows, start=2):  # row 1 is the header
+            row = {k: v for k, v in row.items() if v != ""}
+            data = s.OrderInputSerializer(data=row)
+            if not data.is_valid():
+                errors.append({"row": i, "msg": json.dumps(data.errors, ensure_ascii=False)})
+                continue
+            try:
+                services.create_order(seller, dict(data.validated_data), source="csv")
+                created += 1
+            except services.ServiceError as exc:
+                errors.append({"row": i, "msg": str(exc)})
+        return Response({"created": created, "errors": errors})
+
+
+class OutcomesImportView(SellerView):
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        upload = s.FileSerializer(data=request.data)
+        upload.is_valid(raise_exception=True)
+        rows = _read_csv(upload.validated_data["file"])
+        if len(rows) > MAX_CSV_ROWS:
+            return _error("too_many_rows", status.HTTP_400_BAD_REQUEST, max=MAX_CSV_ROWS)
+        orders, updated, errors = self.orders(), 0, []
+        for i, row in enumerate(rows, start=2):
+            order = orders.filter(pk=row.get("order_id") or 0).first() if (row.get("order_id") or "").isdigit() \
+                else None
+            if order is None:
+                errors.append({"row": i, "msg": "order_not_found"})
+                continue
+            if row.get("phone_last3") and row["phone_last3"] != order.buyer.phone_last3:
+                errors.append({"row": i, "msg": "phone_mismatch"})
+                continue
+            try:
+                services.record_outcome(order, row.get("outcome", "").lower())
+                updated += 1
+            except services.ServiceError as exc:
+                errors.append({"row": i, "msg": str(exc)})
+        return Response({"updated": updated, "errors": errors})
+
+
+# ---------------------------------------------------------------- reports and demo
+
+
+class SummaryView(SellerView):
+    def get(self, request):
+        q = request.query_params
+        return Response(services.summary(self.get_seller(), parse_date(q.get("from") or ""),
+                                         parse_date(q.get("to") or "")))
+
+
+class SimulateOutcomesView(SellerView):
+    def post(self, request):
+        if not settings.DEMO_MODE:
+            raise NotFound()
+        return Response({"updated": simulate_outcomes(self.get_seller())})
+
+
+# ---------------------------------------------------------------- webhooks (no session)
+
+
+class StoreWebhookView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "store_webhook"
+    parser_classes = [JSONParser]
+
+    def post(self, request, token):
+        seller = Seller.objects.filter(webhook_token=token).first()
+        if seller is None:
+            raise NotFound()
+        data = s.OrderInputSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        order = services.create_order(seller, dict(data.validated_data), source="webhook")
+        return Response({"id": order.pk}, status=status.HTTP_201_CREATED)
+
+
+@csrf_exempt
+def retell_webhook(request):
+    """Plain Django view: the signature is checked on the exact raw body."""
+    if request.method != "POST":
+        return HttpResponse(status=405)
+    raw = request.body.decode("utf-8")
+    if not retell.verify_signature(raw, request.headers.get("x-retell-signature")):
+        return HttpResponse(status=401)
+    try:
+        payload = json.loads(raw)
+    except ValueError:
+        return HttpResponse(status=400)
+    event = retell.parse_event(payload)
+    if event is None:
+        return HttpResponse(status=204)
+    call = CallAttempt.objects.filter(retell_call_id=event.call_id).select_related("order").first()
+    if call is None:
+        log.warning("Retell webhook for unknown call %s", event.call_id)
+        return HttpResponse(status=204)
+    services.record_call_result(
+        call,
+        status=event.status,
+        outcome=event.outcome,
+        corrected_address=event.corrected_address,
+        transcript=event.transcript,
+        disconnection_reason=event.disconnection_reason,
+    )
+    return HttpResponse(status=204)

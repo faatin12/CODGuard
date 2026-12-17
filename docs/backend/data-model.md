@@ -26,23 +26,27 @@ Order
   seller FK, buyer FK
   source                   paste | form | csv | webhook
   raw_text                 pasted chat (nullable)
-  product, price, profit
-  address_raw, district, thana
+  product, quantity, price, profit
+  address_raw, district, thana   district/thana filled from ai/address.py
   status                   new | assessed | calling | awaiting_advance | shipped | delivered | returned | cancelled
   is_control               random at creation; control orders get no recommendation shown
   advance_payment_id
   created_at
+  resolved_at              when delivered/returned/cancelled
 
 Assessment (1:1 Order, rewritten when re-assessed)
   p_return
   features                 JSON
-  reasons                  JSON list of {code, bn, en}
+  reasons                  JSON list of {code, bn, en, direction}
+  rates                    JSON {a, p_c, b, p_a} after learning + risk adjustment
   ev_ship, ev_call, ev_adv
   recommended              ship | call | advance
   uncertain                bool
   model_version
-  final_action             what the seller chose
-  overridden               bool
+  final_action             what the seller chose first (later actions do not change it)
+  overridden               bool (never true for control orders)
+  override_note            optional one-line reason
+  assessed_at, decided_at
 
 CallAttempt
   order FK
@@ -52,6 +56,7 @@ CallAttempt
   outcome                  confirmed | cancelled | wrong_address | no_answer | unclear
   corrected_address
   transcript
+  disconnection_reason     from Retell
   created_at, ended_at
 ```
 

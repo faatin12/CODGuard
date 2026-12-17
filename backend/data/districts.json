@@ -1,0 +1,152 @@
+{
+  "_note": "Bangladesh's 64 districts with Bangla names and common spellings, plus well-known city areas (thanas or neighbourhoods) used by ai/address.py. Areas are not complete; add more as test chats show gaps.",
+  "districts": [
+    {"en": "Dhaka", "bn": "ঢাকা", "division": "Dhaka", "aliases": ["dhaka", "dacca"], "areas": [
+      {"en": "Dhanmondi", "bn": "ধানমন্ডি", "aliases": ["dhanmondi", "dhanmandi", "dhanmondhi"]},
+      {"en": "Mirpur", "bn": "মিরপুর", "aliases": ["mirpur"]},
+      {"en": "Pallabi", "bn": "পল্লবী", "aliases": ["pallabi", "mirpur dohs"]},
+      {"en": "Kafrul", "bn": "কাফরুল", "aliases": ["kafrul", "ibrahimpur"]},
+      {"en": "Uttara", "bn": "উত্তরা", "aliases": ["uttara"]},
+      {"en": "Gulshan", "bn": "গুলশান", "aliases": ["gulshan"]},
+      {"en": "Banani", "bn": "বনানী", "aliases": ["banani"]},
+      {"en": "Mohammadpur", "bn": "মোহাম্মদপুর", "aliases": ["mohammadpur", "mohammedpur", "mohamadpur", "basila", "bosila", "বসিলা"]},
+      {"en": "Adabor", "bn": "আদাবর", "aliases": ["adabor", "shyamoli", "shamoli", "শ্যামলী"]},
+      {"en": "Badda", "bn": "বাড্ডা", "aliases": ["badda"]},
+      {"en": "Rampura", "bn": "রামপুরা", "aliases": ["rampura", "banasree", "banashree", "বনশ্রী"]},
+      {"en": "Khilgaon", "bn": "খিলগাঁও", "aliases": ["khilgaon", "khilgao"]},
+      {"en": "Jatrabari", "bn": "যাত্রাবাড়ী", "aliases": ["jatrabari", "jatrabari"]},
+      {"en": "Motijheel", "bn": "মতিঝিল", "aliases": ["motijheel", "motijhil"]},
+      {"en": "Tejgaon", "bn": "তেজগাঁও", "aliases": ["tejgaon", "farmgate", "ফার্মগেট"]},
+      {"en": "Ramna", "bn": "রমনা", "aliases": ["ramna", "moghbazar", "mogbazar", "মগবাজার", "eskaton"]},
+      {"en": "Shahbagh", "bn": "শাহবাগ", "aliases": ["shahbagh", "shahbag"]},
+      {"en": "Paltan", "bn": "পল্টন", "aliases": ["paltan", "polton"]},
+      {"en": "Lalbagh", "bn": "লালবাগ", "aliases": ["lalbagh", "lalbag", "azimpur", "আজিমপুর"]},
+      {"en": "Hazaribagh", "bn": "হাজারীবাগ", "aliases": ["hazaribagh", "hazaribag"]},
+      {"en": "Kalabagan", "bn": "কলাবাগান", "aliases": ["kalabagan", "lalmatia", "লালমাটিয়া"]},
+      {"en": "Sabujbagh", "bn": "সবুজবাগ", "aliases": ["sabujbagh", "basabo", "বাসাবো"]},
+      {"en": "Mugda", "bn": "মুগদা", "aliases": ["mugda"]},
+      {"en": "Shantinagar", "bn": "শান্তিনগর", "aliases": ["shantinagar", "malibagh", "মালিবাগ"]},
+      {"en": "Wari", "bn": "ওয়ারী", "aliases": ["wari"]},
+      {"en": "Sutrapur", "bn": "সূত্রাপুর", "aliases": ["sutrapur"]},
+      {"en": "Demra", "bn": "ডেমরা", "aliases": ["demra"]},
+      {"en": "Shyampur", "bn": "শ্যামপুর", "aliases": ["shyampur"]},
+      {"en": "Kamrangirchar", "bn": "কামরাঙ্গীরচর", "aliases": ["kamrangirchar"]},
+      {"en": "Cantonment", "bn": "ক্যান্টনমেন্ট", "aliases": ["cantonment", "dhaka cantonment"]},
+      {"en": "Khilkhet", "bn": "খিলক্ষেত", "aliases": ["khilkhet"]},
+      {"en": "Bashundhara", "bn": "বসুন্ধরা", "aliases": ["bashundhara", "bosundhara", "vatara", "ভাটারা"]},
+      {"en": "Dakshinkhan", "bn": "দক্ষিণখান", "aliases": ["dakshinkhan", "dakkhinkhan"]},
+      {"en": "Uttarkhan", "bn": "উত্তরখান", "aliases": ["uttarkhan"]},
+      {"en": "Turag", "bn": "তুরাগ", "aliases": ["turag", "diabari"]},
+      {"en": "Keraniganj", "bn": "কেরানীগঞ্জ", "aliases": ["keraniganj"]},
+      {"en": "Savar", "bn": "সাভার", "aliases": ["savar", "saver"]},
+      {"en": "Dhamrai", "bn": "ধামরাই", "aliases": ["dhamrai"]}
+    ]},
+    {"en": "Faridpur", "bn": "ফরিদপুর", "division": "Dhaka", "aliases": ["faridpur"], "areas": []},
+    {"en": "Gazipur", "bn": "গাজীপুর", "division": "Dhaka", "aliases": ["gazipur"], "areas": [
+      {"en": "Tongi", "bn": "টঙ্গী", "aliases": ["tongi"]},
+      {"en": "Joydebpur", "bn": "জয়দেবপুর", "aliases": ["joydebpur", "joydevpur"]},
+      {"en": "Kaliakair", "bn": "কালিয়াকৈর", "aliases": ["kaliakair", "kaliakoir"]},
+      {"en": "Sreepur", "bn": "শ্রীপুর", "aliases": ["sreepur", "sripur"]}
+    ]},
+    {"en": "Gopalganj", "bn": "গোপালগঞ্জ", "division": "Dhaka", "aliases": ["gopalganj"], "areas": []},
+    {"en": "Kishoreganj", "bn": "কিশোরগঞ্জ", "division": "Dhaka", "aliases": ["kishoreganj", "kishorganj"], "areas": []},
+    {"en": "Madaripur", "bn": "মাদারীপুর", "division": "Dhaka", "aliases": ["madaripur"], "areas": []},
+    {"en": "Manikganj", "bn": "মানিকগঞ্জ", "division": "Dhaka", "aliases": ["manikganj"], "areas": []},
+    {"en": "Munshiganj", "bn": "মুন্সীগঞ্জ", "division": "Dhaka", "aliases": ["munshiganj", "munsiganj"], "areas": []},
+    {"en": "Narayanganj", "bn": "নারায়ণগঞ্জ", "division": "Dhaka", "aliases": ["narayanganj", "narayangonj", "nganj"], "areas": [
+      {"en": "Fatullah", "bn": "ফতুল্লা", "aliases": ["fatullah", "fotullah"]},
+      {"en": "Siddhirganj", "bn": "সিদ্ধিরগঞ্জ", "aliases": ["siddhirganj", "shiddhirganj"]},
+      {"en": "Rupganj", "bn": "রূপগঞ্জ", "aliases": ["rupganj"]}
+    ]},
+    {"en": "Narsingdi", "bn": "নরসিংদী", "division": "Dhaka", "aliases": ["narsingdi", "narshingdi"], "areas": []},
+    {"en": "Rajbari", "bn": "রাজবাড়ী", "division": "Dhaka", "aliases": ["rajbari"], "areas": []},
+    {"en": "Shariatpur", "bn": "শরীয়তপুর", "division": "Dhaka", "aliases": ["shariatpur"], "areas": []},
+    {"en": "Tangail", "bn": "টাঙ্গাইল", "division": "Dhaka", "aliases": ["tangail"], "areas": []},
+
+    {"en": "Bandarban", "bn": "বান্দরবান", "division": "Chattogram", "aliases": ["bandarban"], "areas": []},
+    {"en": "Brahmanbaria", "bn": "ব্রাহ্মণবাড়িয়া", "division": "Chattogram", "aliases": ["brahmanbaria", "b.baria", "bbaria"], "areas": []},
+    {"en": "Chandpur", "bn": "চাঁদপুর", "division": "Chattogram", "aliases": ["chandpur"], "areas": []},
+    {"en": "Chattogram", "bn": "চট্টগ্রাম", "division": "Chattogram", "aliases": ["chattogram", "chittagong", "ctg", "chottogram"], "areas": [
+      {"en": "Panchlaish", "bn": "পাঁচলাইশ", "aliases": ["panchlaish", "panchlish"]},
+      {"en": "Double Mooring", "bn": "ডবলমুরিং", "aliases": ["double mooring", "doublemooring"]},
+      {"en": "Agrabad", "bn": "আগ্রাবাদ", "aliases": ["agrabad"]},
+      {"en": "Halishahar", "bn": "হালিশহর", "aliases": ["halishahar"]},
+      {"en": "Pahartali", "bn": "পাহাড়তলী", "aliases": ["pahartali"]},
+      {"en": "Bayezid", "bn": "বায়েজিদ", "aliases": ["bayezid", "bayazid"]},
+      {"en": "Chandgaon", "bn": "চান্দগাঁও", "aliases": ["chandgaon"]},
+      {"en": "Bakalia", "bn": "বাকলিয়া", "aliases": ["bakalia", "bakolia"]},
+      {"en": "Khulshi", "bn": "খুলশী", "aliases": ["khulshi"]},
+      {"en": "Patenga", "bn": "পতেঙ্গা", "aliases": ["patenga"]},
+      {"en": "Hathazari", "bn": "হাটহাজারী", "aliases": ["hathazari", "chittagong university"]},
+      {"en": "GEC", "bn": "জিইসি", "aliases": ["gec"]}
+    ]},
+    {"en": "Cumilla", "bn": "কুমিল্লা", "division": "Chattogram", "aliases": ["cumilla", "comilla", "kumilla"], "areas": [
+      {"en": "Kandirpar", "bn": "কান্দিরপাড়", "aliases": ["kandirpar"]}
+    ]},
+    {"en": "Cox's Bazar", "bn": "কক্সবাজার", "division": "Chattogram", "aliases": ["cox's bazar", "coxs bazar", "cox bazar", "coxsbazar"], "areas": []},
+    {"en": "Feni", "bn": "ফেনী", "division": "Chattogram", "aliases": ["feni"], "areas": []},
+    {"en": "Khagrachhari", "bn": "খাগড়াছড়ি", "division": "Chattogram", "aliases": ["khagrachhari", "khagrachari"], "areas": []},
+    {"en": "Lakshmipur", "bn": "লক্ষ্মীপুর", "division": "Chattogram", "aliases": ["lakshmipur", "laxmipur"], "areas": []},
+    {"en": "Noakhali", "bn": "নোয়াখালী", "division": "Chattogram", "aliases": ["noakhali"], "areas": []},
+    {"en": "Rangamati", "bn": "রাঙ্গামাটি", "division": "Chattogram", "aliases": ["rangamati"], "areas": []},
+
+    {"en": "Bogura", "bn": "বগুড়া", "division": "Rajshahi", "aliases": ["bogura", "bogra"], "areas": [
+      {"en": "Satmatha", "bn": "সাতমাথা", "aliases": ["satmatha"]}
+    ]},
+    {"en": "Joypurhat", "bn": "জয়পুরহাট", "division": "Rajshahi", "aliases": ["joypurhat", "jaipurhat"], "areas": []},
+    {"en": "Naogaon", "bn": "নওগাঁ", "division": "Rajshahi", "aliases": ["naogaon", "naogaon"], "areas": []},
+    {"en": "Natore", "bn": "নাটোর", "division": "Rajshahi", "aliases": ["natore"], "areas": []},
+    {"en": "Chapainawabganj", "bn": "চাঁপাইনবাবগঞ্জ", "division": "Rajshahi", "aliases": ["chapainawabganj", "chapai nawabganj", "chapai"], "areas": []},
+    {"en": "Pabna", "bn": "পাবনা", "division": "Rajshahi", "aliases": ["pabna"], "areas": []},
+    {"en": "Rajshahi", "bn": "রাজশাহী", "division": "Rajshahi", "aliases": ["rajshahi"], "areas": [
+      {"en": "Boalia", "bn": "বোয়ালিয়া", "aliases": ["boalia"]},
+      {"en": "Shaheb Bazar", "bn": "সাহেব বাজার", "aliases": ["shaheb bazar", "saheb bazar"]}
+    ]},
+    {"en": "Sirajganj", "bn": "সিরাজগঞ্জ", "division": "Rajshahi", "aliases": ["sirajganj", "sirajgonj"], "areas": []},
+
+    {"en": "Bagerhat", "bn": "বাগেরহাট", "division": "Khulna", "aliases": ["bagerhat"], "areas": []},
+    {"en": "Chuadanga", "bn": "চুয়াডাঙ্গা", "division": "Khulna", "aliases": ["chuadanga"], "areas": []},
+    {"en": "Jashore", "bn": "যশোর", "division": "Khulna", "aliases": ["jashore", "jessore", "josore"], "areas": []},
+    {"en": "Jhenaidah", "bn": "ঝিনাইদহ", "division": "Khulna", "aliases": ["jhenaidah", "jhenaidaha"], "areas": []},
+    {"en": "Khulna", "bn": "খুলনা", "division": "Khulna", "aliases": ["khulna"], "areas": [
+      {"en": "Sonadanga", "bn": "সোনাডাঙ্গা", "aliases": ["sonadanga"]},
+      {"en": "Khalishpur", "bn": "খালিশপুর", "aliases": ["khalishpur"]}
+    ]},
+    {"en": "Kushtia", "bn": "কুষ্টিয়া", "division": "Khulna", "aliases": ["kushtia"], "areas": []},
+    {"en": "Magura", "bn": "মাগুরা", "division": "Khulna", "aliases": ["magura"], "areas": []},
+    {"en": "Meherpur", "bn": "মেহেরপুর", "division": "Khulna", "aliases": ["meherpur"], "areas": []},
+    {"en": "Narail", "bn": "নড়াইল", "division": "Khulna", "aliases": ["narail"], "areas": []},
+    {"en": "Satkhira", "bn": "সাতক্ষীরা", "division": "Khulna", "aliases": ["satkhira"], "areas": []},
+
+    {"en": "Barguna", "bn": "বরগুনা", "division": "Barishal", "aliases": ["barguna"], "areas": []},
+    {"en": "Barishal", "bn": "বরিশাল", "division": "Barishal", "aliases": ["barishal", "barisal"], "areas": []},
+    {"en": "Bhola", "bn": "ভোলা", "division": "Barishal", "aliases": ["bhola"], "areas": []},
+    {"en": "Jhalokati", "bn": "ঝালকাঠি", "division": "Barishal", "aliases": ["jhalokati", "jhalakathi"], "areas": []},
+    {"en": "Patuakhali", "bn": "পটুয়াখালী", "division": "Barishal", "aliases": ["patuakhali"], "areas": []},
+    {"en": "Pirojpur", "bn": "পিরোজপুর", "division": "Barishal", "aliases": ["pirojpur"], "areas": []},
+
+    {"en": "Habiganj", "bn": "হবিগঞ্জ", "division": "Sylhet", "aliases": ["habiganj", "hobiganj"], "areas": []},
+    {"en": "Moulvibazar", "bn": "মৌলভীবাজার", "division": "Sylhet", "aliases": ["moulvibazar", "moulvi bazar", "srimangal"], "areas": []},
+    {"en": "Sunamganj", "bn": "সুনামগঞ্জ", "division": "Sylhet", "aliases": ["sunamganj"], "areas": []},
+    {"en": "Sylhet", "bn": "সিলেট", "division": "Sylhet", "aliases": ["sylhet", "silet"], "areas": [
+      {"en": "Zindabazar", "bn": "জিন্দাবাজার", "aliases": ["zindabazar", "jindabazar"]},
+      {"en": "Amberkhana", "bn": "আম্বরখানা", "aliases": ["amberkhana", "ambarkhana"]},
+      {"en": "Upashahar", "bn": "উপশহর", "aliases": ["upashahar", "uposhohor"]},
+      {"en": "Shahporan", "bn": "শাহপরান", "aliases": ["shahporan", "shah paran"]}
+    ]},
+
+    {"en": "Dinajpur", "bn": "দিনাজপুর", "division": "Rangpur", "aliases": ["dinajpur"], "areas": []},
+    {"en": "Gaibandha", "bn": "গাইবান্ধা", "division": "Rangpur", "aliases": ["gaibandha"], "areas": []},
+    {"en": "Kurigram", "bn": "কুড়িগ্রাম", "division": "Rangpur", "aliases": ["kurigram"], "areas": []},
+    {"en": "Lalmonirhat", "bn": "লালমনিরহাট", "division": "Rangpur", "aliases": ["lalmonirhat"], "areas": []},
+    {"en": "Nilphamari", "bn": "নীলফামারী", "division": "Rangpur", "aliases": ["nilphamari", "saidpur"], "areas": []},
+    {"en": "Panchagarh", "bn": "পঞ্চগড়", "division": "Rangpur", "aliases": ["panchagarh"], "areas": []},
+    {"en": "Rangpur", "bn": "রংপুর", "division": "Rangpur", "aliases": ["rangpur"], "areas": []},
+    {"en": "Thakurgaon", "bn": "ঠাকুরগাঁও", "division": "Rangpur", "aliases": ["thakurgaon"], "areas": []},
+
+    {"en": "Jamalpur", "bn": "জামালপুর", "division": "Mymensingh", "aliases": ["jamalpur"], "areas": []},
+    {"en": "Mymensingh", "bn": "ময়মনসিংহ", "division": "Mymensingh", "aliases": ["mymensingh", "moymonsingh"], "areas": []},
+    {"en": "Netrokona", "bn": "নেত্রকোণা", "division": "Mymensingh", "aliases": ["netrokona", "netrakona"], "areas": []},
+    {"en": "Sherpur", "bn": "শেরপুর", "division": "Mymensingh", "aliases": ["sherpur"], "areas": []}
+  ]
+}

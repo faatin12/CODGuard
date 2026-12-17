@@ -19,7 +19,6 @@ Browser <──> Retell (web call audio, using access_token from Django)
 backend/   Django (see docs/backend/), own .env and .env.example
 frontend/  Next.js (see docs/frontend/), own .env.local and .env.example
 docs/
-docker-compose.yml
 README.md
 ```
 
@@ -52,13 +51,14 @@ Django saves CallAttempt(retell_call_id, status=created), sets order status=call
 UI → retellWebClient.startCall({accessToken})   (judge plays the buyer on the laptop mic)
 Retell → POST /api/hooks/retell  call_started / call_ended / call_analyzed
 Django verifies the signature, on call_analyzed: CallAttempt.outcome, transcript, corrected_address
-       confirmed → order status=shipped-ready (seller presses Ship)
+       confirmed → order status back to assessed (seller presses Ship → decision "ship")
        cancelled → status=cancelled
-       wrong_address → show the corrected address for the seller to accept
+       wrong_address → status assessed; UI shows the corrected address, "Accept" → POST /api/orders/{id}/address
+       no_answer / unclear → status assessed, order appears in the Review tab
 UI polls GET /api/orders/{id} until latest_call.outcome is set
 ```
 
-**Phone call (bonus):** same flow with `create_phone_call(from_number, to_number=decrypted phone)`. Before the demo, test calling a BD mobile from the Retell number. If it fails or sounds bad, hide the button (`phone_calls_enabled=false`).
+**Phone call (bonus):** same flow with `create_phone_call(from_number, to_number=decrypted phone)`. Before the demo, test calling a BD mobile from the Retell number. If it fails or sounds bad, hide the button (`PHONE_CALLS_ENABLED=0` in `backend/.env`; `auth/me` reports it as `phone_calls_enabled`). Phone calls also need `RETELL_FROM_NUMBER`. Retell receives dynamic variables `shop_name, buyer_name, product, amount, address, order_id` and `metadata.order_id`.
 
 **No answer:** the webhook reports a call that is not connected → outcome `no_answer`. The order goes back to the seller's review list. No automatic retry in this build.
 
@@ -72,11 +72,14 @@ UI polls GET /api/orders/{id} until latest_call.outcome is set
 
 **Vercel:** the project root is `frontend/`. Env vars: `BACKEND_URL=https://api.<domain>`, `NEXT_PUBLIC_DEMO=1`.
 
-**Django env on the VPS:**
+**Django env in production** (`backend/.env`):
 
+- `DEBUG=0`, a real `SECRET_KEY`, `PHONE_ENC_KEY`, `PHONE_HASH_KEY` (the server refuses to start without them)
 - `ALLOWED_HOSTS=api.<domain>`
 - `CSRF_TRUSTED_ORIGINS=https://<vercel-domain>`
-- secure cookies on
+- `DATABASE_URL=postgres://...`
+- secure cookies and `SECURE_PROXY_SSL_HEADER` switch on automatically when `DEBUG=0`
+- After the first deploy: `python manage.py migrate` and `python manage.py seed_demo` (with `DEMO_MODE=1`)
 
 Check this on the first deploy: through the Vercel rewrite, the `Origin` header is the Vercel domain. CSRF must accept it.
 
