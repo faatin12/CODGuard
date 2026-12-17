@@ -27,7 +27,8 @@ if not SECRET_KEY:
     SECRET_KEY = "dev-only-insecure-key"
 
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS") or (["localhost", "127.0.0.1"] if DEBUG else [])
-CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
+# In development the Next.js rewrite sends Origin http://localhost:3000 to this server.
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS") or (["http://localhost:3000"] if DEBUG else [])
 
 INSTALLED_APPS = [
     "django.contrib.admin",

@@ -19,7 +19,7 @@ SAMPLES = {
         "phone": "01811000002",
         "chat": (
             "Buyer: bhai ei panjabi ta koto?\n"
-            "Buyer: 1500 tk ektu beshi hoye jay, thik ache dekhi.\n"
+            "Buyer: thik ache, 1500 tk te nibo.\n"
             "Buyer: nam Rasel, number 01811000002.\n"
             "Buyer: address bogura, bazar er kache."
         ),

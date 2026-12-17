@@ -53,6 +53,18 @@ class WebhookTests(TestCase):
         self.call.refresh_from_db()
         self.assertIsNone(self.call.outcome)
 
+    def test_accepts_real_sdk_signature_and_rejects_tampering(self):
+        from retell.lib.webhook_auth import symmetric
+
+        body = json.dumps(analyzed("call_1", "wrong_address", "বাড়ি ৩, বগুড়া"), ensure_ascii=False)
+        signature = symmetric["sign"](body, "key_test")
+        send = lambda data: self.client.post("/api/hooks/retell", data=data.encode(),  # noqa: E731
+                                             content_type="application/json", HTTP_X_RETELL_SIGNATURE=signature)
+        self.assertEqual(send(body.replace("wrong_address", "confirmed")).status_code, 401)
+        self.assertEqual(send(body).status_code, 204)
+        self.call.refresh_from_db()
+        self.assertEqual((self.call.outcome, self.call.corrected_address), ("wrong_address", "বাড়ি ৩, বগুড়া"))
+
     def test_rejects_missing_signature(self):
         resp = self.client.post("/api/hooks/retell", data="{}", content_type="application/json")
         self.assertEqual(resp.status_code, 401)

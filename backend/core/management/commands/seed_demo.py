@@ -51,7 +51,8 @@ class Command(BaseCommand):
                 self.stdout.write("Demo seller already has orders. Use --reset to rebuild.")
                 return
 
-            start = timezone.now() - timedelta(days=30)
+            # A fixed hour, so the night-order feature does not depend on when this runs.
+            start = timezone.localtime().replace(hour=10, minute=0, second=0, microsecond=0) - timedelta(days=30)
             history = self._history_plan(rng)
             for i, (name, phone, address, outcome_hint) in enumerate(history):
                 when = start + timedelta(hours=i * 22, minutes=rng.randint(0, 59))
@@ -90,6 +91,8 @@ class Command(BaseCommand):
                   "price": float(rng.choice([650, 850, 1200, 1500, 1800, 2400, 3200]))}
         order = services.create_order(seller, fields, source=rng.choice(["paste", "form", "csv"]))
         Order.objects.filter(pk=order.pk).update(created_at=when)
+        order.refresh_from_db()
+        services.assess_order(order)  # score it at its past date, not at the current hour
         order.refresh_from_db()
 
         if outcome_hint:  # fixed history for the sample buyers

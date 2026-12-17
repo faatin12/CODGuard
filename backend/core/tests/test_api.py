@@ -3,7 +3,9 @@ import json
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from core import demo, services
@@ -198,3 +200,19 @@ class ReportTests(ApiTestCase):
         resp = self.client.patch("/api/seller/settings", {"return_cost": 165}, format="json")
         self.assertEqual(resp.json()["return_cost"], 165)
         self.assertEqual(resp.json()["learned"]["n"], {"a": 0, "p_c": 0, "b": 0, "p_a": 0})
+
+
+@override_settings(OPENROUTER_API_KEY="", DEMO_MODE=True)
+class DemoSampleTests(TestCase):
+    def test_samples_match_project_document_day_and_night(self):
+        call_command("seed_demo", stdout=io.StringIO())
+        self.assertEqual(Order.objects.count(), 33)
+        expected = {"A": "ship", "B": "call", "C": "advance"}
+        for hour in (12, 23):
+            when = timezone.localtime().replace(hour=hour, minute=0)
+            for key, action in expected.items():
+                order = Order.objects.filter(buyer__phone_last3=demo.SAMPLES[key]["phone"][-3:]).latest("id")
+                Order.objects.filter(pk=order.pk).update(created_at=when)
+                order.refresh_from_db()
+                got = services.assess_order(order)
+                self.assertEqual(got.recommended, action, f"{key} at {hour}:00, p={got.p_return}")

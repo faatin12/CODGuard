@@ -16,12 +16,12 @@ Each phase leaves the server runnable and its tests green. Later phases depend o
 | 4 | Decision engine | `decision/ev.py` | EV formulas, risk-adjusted rates, learned-rate blend, uncertain rule; A/B/C test | Done |
 | 5 | Address score | `ai/address.py`, `data/districts.json` | district/thana match, house/road, landmark, length → 0–1 | Done |
 | 6 | Extraction + intent | `ai/extract.py`, `ai/intent.py`, `ai/prompts.py`, `ai/llm.py` | Regex phone/price first, phone masked before LLM; OpenRouter with fallback model; works with no API key | Done |
-| 7 | Risk model | `ml/features.py`, `ml/generate.py`, `ml/train.py`, `ml/model.py`, `ASSUMPTIONS.md`, `EVAL.md`, `model.joblib` | Trained model + eval report with policy comparison | Code written; model not trained yet |
-| 8 | Services | `core/services.py` | `create_order`, `assess_order`, `record_outcome`, `learned_params`, `summary` | Code written; tests not run yet (need the model) |
-| 9 | API | `core/api.py`, `core/serializers.py`, `core/urls.py` | Every endpoint in the API contract; seller isolation via one base class | Code written; tests not run yet (need the model) |
-| 10 | Retell | `ai/retell.py`, webhook view | web/phone call creation, signature check, `call_analyzed` → CallAttempt + Order | Code written; not tested with the real Retell SDK or a live agent |
-| 11 | Demo commands | `core/management/commands/seed_demo.py`, `simulate_outcomes.py` | Demo seller, history, samples A/B/C | Code written; not run yet (needs the model) |
-| 12 | Tests | `core/tests/` | The list in README "Tests" | 28 tests pass; `test_api.py` not run yet (needs the model) |
+| 7 | Risk model | `ml/features.py`, `ml/generate.py`, `ml/train.py`, `ml/model.py`, `ASSUMPTIONS.md`, `EVAL.md`, `model.joblib` | Trained model + eval report with policy comparison | Done (synthetic data: AUC 0.750, see `ml/EVAL.md`) |
+| 8 | Services | `core/services.py` | `create_order`, `assess_order`, `record_outcome`, `learned_params`, `summary` | Done |
+| 9 | API | `core/api.py`, `core/serializers.py`, `core/urls.py` | Every endpoint in the API contract; seller isolation via one base class | Done |
+| 10 | Retell | `ai/retell.py`, webhook view | web/phone call creation, signature check, `call_analyzed` → CallAttempt + Order | Signature check tested with the real SDK; needs Retell keys and an agent for a live call |
+| 11 | Demo commands | `core/management/commands/seed_demo.py`, `simulate_outcomes.py` | Demo seller, history, samples A/B/C | Done |
+| 12 | Tests | `core/tests/` | The list in README "Tests" | Done, 50 tests pass |
 
 ## Decisions made while planning
 

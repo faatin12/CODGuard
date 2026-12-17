@@ -115,7 +115,7 @@ Register all models. Add list filters for `status`, `recommended`, `uncertain`, 
 
 ### Seed and demo commands
 
-- `manage.py seed_demo [--reset]`: demo user, seller settings, 30 past orders (buyer A: 5 delivered; buyer C: 2 returned; 23 mixed orders played out with the recommended action, about 20% control), then the 3 sample orders from the project document. Seeded RNG, so the result is the same every run.
+- `manage.py seed_demo [--reset]`: demo user, seller settings, 30 past orders (buyer A: 5 delivered; buyer C: 2 returned; 23 mixed orders played out with the recommended action, about 20% control), then the 3 sample orders from the project document. Seeded RNG and fixed order hours, so the history is the same every run. The 3 samples are scored at the current time; a test checks they give Ship / Call / Advance both at midday and at night.
 - `manage.py simulate_outcomes [--email]`: marks shipped orders delivered/returned. The chance used is `p_a` if an advance was paid, `p_c` if a call confirmed, else `p_return`. Also exposed as `POST /api/demo/simulate-outcomes`, only when `DEMO_MODE=1` (404 otherwise).
 - Sample A/B/C chats and phones live in `core/demo.py`; the frontend's sample buttons must use the same text. With `DEMO_MODE=1` those phones are never put in the control group.
 
