@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Hind_Siliguri } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
+import { LangProvider } from "@/lib/i18n";
 import "./globals.css";
 
 // Bangla first: one font that covers Bangla and Latin text.
@@ -27,8 +28,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${hindSiliguri.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        {children}
-        <Toaster />
+        <LangProvider>{children}</LangProvider>
+        <Toaster position="top-center" />
       </body>
     </html>
   );

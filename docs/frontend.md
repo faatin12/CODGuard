@@ -1,12 +1,25 @@
 # Frontend — Next.js
 
+### Status (17 Dec 2026)
+
+Built: `/login`, `/orders` (with the review tab), `/orders/new` (paste and form tabs), `/orders/[id]` (recommendation, decision, override, advance panel, outcome).
+Not built yet: `/dashboard`, `/settings`, the CSV tab, the Retell call panel, the status/action filters on `/orders`, and the event timeline.
+
+### Run it locally
+
+1. Start the backend first ([backend/README.md](backend/README.md)).
+2. Copy `frontend/.env.example` to `frontend/.env.local`. `BACKEND_URL` must match the port the backend runs on; if 8000 is taken, use 8001 in both places.
+3. In `frontend/`: `npm install`, then `npm run dev`, and open http://localhost:3000.
+
+Restart `npm run dev` after changing `BACKEND_URL`. For `npm run build`, the value is fixed at build time.
+
 ### Stack
 
 - Next.js (App Router, TypeScript)
 - Tailwind + shadcn/ui (set up with `npx shadcn@latest init`; add components with `npx shadcn@latest add <name>`, which copies them into `components/ui/`)
 - SWR for data fetching
-- Recharts through the shadcn `Chart` component, for the EV bar chart and the dashboard
-- `retell-client-js-sdk` for web calls
+- Recharts through the shadcn `Chart` component, for the dashboard. The EV chart is plain HTML: it has three bars with every value printed beside them, so a chart library added weight but nothing to read
+- `retell-client-js-sdk` for web calls (not installed yet; add it with the call panel)
 - `next/font` with **Hind Siliguri** or **Noto Sans Bengali** for Bangla text
 
 Do not add a global state library. Server state lives in SWR; the language choice lives in one React context saved to `localStorage`.
@@ -32,13 +45,14 @@ Do not add a global state library. Server state lives in SWR; the language choic
 - Use `messages/bn.json` and `messages/en.json`, a `useT()` hook, and a toggle in the header. No i18n library.
 - Bangla is the default.
 - The reasons in Bangla and English come from the API (`reasons[].bn` / `.en`), so the frontend does not translate them.
-- Show money as `৳1,234`. Use Bangla digits only in Bangla text blocks. Keep ASCII digits in tables and charts so they are easy to read.
+- Show money as `৳1,234`. All numbers, including dates, use ASCII digits in both languages, so one page never mixes two digit styles.
+- The advance message is Bangla in both languages, because the buyer reads it.
 
 ## Screens
 
 | Route | Purpose | Key parts |
 |---|---|---|
-| `/login` | Session login | Email and password. A "Use demo account" button fills the demo credentials (only when the `NEXT_PUBLIC_DEMO` env var is set). |
+| `/login` | Session login | Email and password. A "Use demo account" button logs in through `auth/demo`, so no password is in the browser code (only when the `NEXT_PUBLIC_DEMO` env var is set). |
 | `/orders/new` | Create an order | 3 tabs: **Paste chat** (textarea → "Extract" → editable fields), **Form**, **CSV upload**. Paste tab has "Sample A / B / C" buttons that fill the demo chats (copy the exact text from `backend/core/demo.py`; the demo history and control-group exemption depend on those phones). Submit → redirect to the order page. |
 | `/orders/[id]` | The core screen | Risk badge (low/medium/high plus %), **recommended action card** with 3 Bangla reasons, EV bar chart for the 3 options, an "uncertain, your call" banner, action buttons: Ship / Call / Ask advance, an override note field. Below: call panel, advance panel, outcome buttons (Delivered / Returned), event timeline. |
 | `/orders` | List | Filters for status and recommended action. A **Review** tab shows uncertain orders and orders waiting on a call or advance. Phones shown masked. |
@@ -61,6 +75,10 @@ A second button, "Call buyer's phone", uses `mode:"phone"`. Show it only when th
 - Show a Bangla message template with the amount and the shop name, and a Copy button.
 - Show a payment ID field and a Save button. Saving sets the status to `shipped`.
 
+**Until the call panel exists:** pressing Call only records the decision. The page then asks the seller to phone the buyer themselves and choose Ship or Ask for the delivery charge. The page already shows `latest_call.outcome` and the corrected address if they exist, and polls every 3 s while the status is `calling`.
+
+**Control orders** have `assessment: null`. The page explains that the recommendation is hidden on purpose, and still lets the seller choose an action.
+
 **Override:** if the action the seller picks differs from the recommendation, ask for an optional one-line reason. The API stores `overridden=true`.
 
 ## Components and Quality Floor
@@ -70,12 +88,14 @@ A second button, "Call buyer's phone", uses `mode:"phone"`. Show it only when th
 Use shadcn components as they are: Button, Card, Tabs, Input, Textarea, Label, Select, Badge, Table, Dialog, Alert (the "uncertain, your call" banner), Skeleton (loading states), Chart, Sonner (toasts; shadcn's old Toast component is deprecated). Do not edit files in `components/ui/` unless a fix is needed; build on top of them. Custom components:
 
 - `RiskBadge`
-- `ActionCard`
 - `EvChart`
-- `CallPanel`
-- `AdvancePanel`
-- `OutcomeButtons`
-- `LangToggle`
+- `OrderView`: the order page (recommendation card, details)
+- `OrderActions`: the next step for each status (decide, after a call, advance, outcome)
+- `OrderForm`: shared by the paste and form tabs
+- `AppHeader`, `LangToggle`, `LoadError`
+- `CallPanel` (not built yet)
+
+Next.js keeps a page mounted after you navigate away (`cacheComponents`), so a form must clear its own state after submitting. `/orders/new` does this in `created()`.
 
 ### Quality floor
 
