@@ -58,6 +58,10 @@ CallAttempt
   transcript
   disconnection_reason     from Retell
   created_at, ended_at
+
+LoginAttempt               wrong-password limit, see README.md (Security and Privacy)
+  key                      keyed hash of the username
+  count, started_at
 ```
 
 **Buyer history is not stored.** Prior delivered and returned counts are computed from that buyer's past orders. No counters to keep in sync.

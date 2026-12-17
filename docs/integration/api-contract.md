@@ -9,7 +9,8 @@ All endpoints are under `/api/`, **without a trailing slash**. JSON. Session aut
 | Method | Path | Body | Returns |
 |---|---|---|---|
 | GET | `auth/csrf` | — | sets the csrftoken cookie |
-| POST | `auth/login` | `{email, password}` | `{user, seller}` |
+| POST | `auth/login` | `{email, password}` | `{user, seller}`. Wrong → `400 {"error": "invalid_credentials"}`; too many tries → `429 {"error": "too_many_attempts"}` |
+| POST | `auth/demo` | — | `{user, seller}` for the demo account, no password. 404 unless `DEMO_MODE=1` |
 | POST | `auth/logout` | — | 204 |
 | GET | `auth/me` | — | `{user, seller, demo_mode, phone_calls_enabled}` |
 | GET / PATCH | `seller/settings` | settings fields | settings + `webhook_token` + `learned: {a, p_c, b, p_a, n: {a, p_c, b, p_a}, min_n}` (a rate is `null` until there is data) |

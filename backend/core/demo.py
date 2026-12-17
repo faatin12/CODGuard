@@ -1,7 +1,7 @@
 """Demo constants shared by seed_demo, the API and the frontend's Sample A/B/C buttons."""
 
+DEMO_USERNAME = "demo"
 DEMO_EMAIL = "demo@codguard.app"
-DEMO_PASSWORD = "codguard-demo-2026"
 DEMO_SHOP = "Nusrat's Closet"
 
 # Samples A, B, C from the project document. The frontend's sample buttons must use these chats.

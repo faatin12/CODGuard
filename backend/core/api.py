@@ -24,8 +24,9 @@ from rest_framework.views import APIView
 from ai import extract as extract_mod
 from ai import retell
 
+from . import demo, services
 from . import serializers as s
-from . import services
+from .auth import login_blocked
 from .models import CallAttempt, Order, Seller
 from .simulate import simulate_outcomes
 
@@ -89,10 +90,29 @@ class LoginView(APIView):
         data.is_valid(raise_exception=True)
         email, password = data.validated_data["email"], data.validated_data["password"]
         account = get_user_model().objects.filter(email__iexact=email).first()
-        user = authenticate(request, username=account.get_username(), password=password) if account else None
+        # An unknown email goes through the same steps, so the answer never reveals which emails exist.
+        username = account.get_username() if account else email
+        user = authenticate(request, username=username, password=password)
         if user is None:
+            if login_blocked(username):
+                return _error("too_many_attempts", status.HTTP_429_TOO_MANY_REQUESTS)
             return _error("invalid_credentials", status.HTTP_400_BAD_REQUEST)
         login(request, user)
+        return Response(_user_payload(user))
+
+
+@method_decorator(csrf_protect, name="post")
+class DemoLoginView(APIView):
+    """Opens the demo account without a password, so no password ships in the frontend."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        if not settings.DEMO_MODE:
+            raise NotFound
+        user = get_object_or_404(get_user_model(), username=demo.DEMO_USERNAME, is_active=True,
+                                 is_staff=False, is_superuser=False)
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         return Response(_user_payload(user))
 
 

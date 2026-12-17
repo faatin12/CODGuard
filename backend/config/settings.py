@@ -77,6 +77,12 @@ DATABASES = {
     )
 }
 
+# The first backend limits wrong passwords, for both /api/auth/login and /admin.
+AUTHENTICATION_BACKENDS = [
+    "core.auth.LoginLimitBackend",
+    "django.contrib.auth.backends.ModelBackend",
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -113,6 +119,9 @@ REST_FRAMEWORK = {
 
 # --- CODGuard ---
 DEMO_MODE = env_bool("DEMO_MODE", False)
+# The easy default is for local work only. In production, without DEMO_PASSWORD, the demo account
+# has no password at all and opens only through the demo button.
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD") or ("12345678" if DEBUG else None)
 PHONE_ENC_KEY = os.environ.get("PHONE_ENC_KEY", "")
 PHONE_HASH_KEY = os.environ.get("PHONE_HASH_KEY", "")
 

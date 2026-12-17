@@ -6,6 +6,7 @@ Run again with --reset to wipe the demo seller's orders and start fresh.
 import random
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
@@ -64,15 +65,15 @@ class Command(BaseCommand):
                 services.create_order(seller, fields, source=Order.Source.PASTE, raw_text=sample["chat"])
 
         self.stdout.write(self.style.SUCCESS(
-            f"Demo ready: {demo.DEMO_EMAIL} / {demo.DEMO_PASSWORD}, "
+            f"Demo ready: {demo.DEMO_EMAIL}, "
             f"{Order.objects.filter(seller=seller).count()} orders."
         ))
 
     def _seller(self) -> Seller:
         User = get_user_model()
-        user, _ = User.objects.get_or_create(username="demo", defaults={"email": demo.DEMO_EMAIL})
+        user, _ = User.objects.get_or_create(username=demo.DEMO_USERNAME, defaults={"email": demo.DEMO_EMAIL})
         user.email = demo.DEMO_EMAIL
-        user.set_password(demo.DEMO_PASSWORD)
+        user.set_password(settings.DEMO_PASSWORD)  # None → no password login
         user.save()
         seller, _ = Seller.objects.get_or_create(user=user, defaults={"shop_name": demo.DEMO_SHOP})
         return seller

@@ -2,6 +2,7 @@ import secrets
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 def new_webhook_token() -> str:
@@ -153,3 +154,11 @@ class CallAttempt(models.Model):
 
     def __str__(self):
         return f"{self.mode} call {self.retell_call_id}"
+
+
+class LoginAttempt(models.Model):
+    """Password tries per account in the current window (see core/auth.py). Cleared by a correct login."""
+
+    key = models.CharField(max_length=64, unique=True)  # keyed hash of the username
+    count = models.PositiveIntegerField(default=0)
+    started_at = models.DateTimeField(default=timezone.now, db_index=True)

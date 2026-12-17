@@ -69,7 +69,7 @@ copy .env.example .env        # then set DEBUG=1; keys may stay empty in develop
 
 On macOS/Linux use `.venv/bin/python`. Admin: http://localhost:8000/admin/ (create an admin with `createsuperuser`).
 
-- **Demo login:** `demo@codguard.app` / `codguard-demo-2026` (from `core/demo.py`). `seed_demo --reset` rebuilds the demo data.
+- **Demo login:** `demo@codguard.app` / `12345678`. Set `DEMO_PASSWORD` in `backend/.env` to change it, then run `seed_demo` again (orders are kept). `seed_demo --reset` rebuilds the demo data.
 - **Tests:** `.\.venv\Scripts\python manage.py test`
 - **Retrain the model:** `.\.venv\Scripts\python -m ml.train` (rewrites `ml/model.joblib` and `ml/EVAL.md`; commit both).
 - With `DEBUG=1`, empty `PHONE_ENC_KEY` / `PHONE_HASH_KEY` fall back to keys derived from `SECRET_KEY`. With `DEBUG=0` the server refuses to start without them.
@@ -104,6 +104,10 @@ Full call flow and agent setup: [integration/README.md](../integration/README.md
 
 - `backend/.env` (separate from the frontend's env) holds every backend variable; `backend/.env.example` lists and explains them. Never commit `.env`.
 - The API never returns a stored full phone number, only the masked form `01X****123`. The one exception is `orders/extract`, which echoes the phone the seller just pasted (nothing is stored). The decrypted phone is used only inside `retell.py`.
+- **Wrong passwords:** 5 tries per account in 15 minutes, then that account waits out the rest of the 15 minutes, even with the right password. A correct login resets the count. The limit is an auth backend (`LoginLimitBackend` in `core/auth.py`), so it covers both `/api/auth/login` and `/admin/`. To unblock at once: `manage.py shell -c "from core.models import LoginAttempt; LoginAttempt.objects.all().delete()"`.
+  - Tries are kept in the database, not the cache, because the default cache is separate in each server process and is lost on restart.
+  - The limit is per account, not per IP, because behind the Next.js rewrite every request comes from the same few addresses. The cost: a stranger can keep one account blocked by guessing at it. The demo button is not affected.
+- **Demo password:** the `12345678` default applies only when `DEBUG=1`. With `DEBUG=0` and no `DEMO_PASSWORD`, the demo account has no password and opens only through the demo button (`POST /api/auth/demo`, which needs `DEMO_MODE=1`). Anyone can use that button, so never put real orders in the demo account.
 - Store webhook: `POST /api/hooks/orders/<webhook_token>`. Validate the payload with a serializer and rate-limit with DRF throttling.
 - `DEBUG=False` on the VPS. `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `CSRF_TRUSTED_ORIGINS=[vercel domain]`.
 

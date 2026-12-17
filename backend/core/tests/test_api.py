@@ -4,12 +4,13 @@ import json
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from core import demo, services
-from core.models import Assessment, Order, Seller
+from core.auth import MAX_ATTEMPTS, WINDOW
+from core.models import Assessment, LoginAttempt, Order, Seller
 
 
 def make_seller(email, control_share=0.0) -> Seller:
@@ -52,6 +53,49 @@ class AuthTests(ApiTestCase):
     def test_bad_password(self):
         resp = APIClient().post("/api/auth/login", {"email": "a@example.com", "password": "nope"}, format="json")
         self.assertEqual(resp.status_code, 400)
+
+    def try_login(self, password, email="a@example.com"):
+        return APIClient().post("/api/auth/login", {"email": email, "password": password}, format="json")
+
+    def test_login_blocked_after_too_many_wrong_passwords(self):
+        for _ in range(MAX_ATTEMPTS):
+            self.assertEqual(self.try_login("nope").status_code, 400)
+        blocked = self.try_login("pw-123456!")  # even the right password waits
+        self.assertEqual((blocked.status_code, blocked.json()["error"]), (429, "too_many_attempts"))
+        make_seller("b@example.com")
+        self.assertEqual(self.try_login("pw-123456!", "b@example.com").status_code, 200)
+
+        LoginAttempt.objects.update(started_at=timezone.now() - WINDOW)
+        self.assertEqual(self.try_login("pw-123456!").status_code, 200)
+
+    def test_correct_login_resets_the_count(self):
+        for _ in range(3):
+            for _ in range(MAX_ATTEMPTS - 1):
+                self.try_login("nope")
+            self.assertEqual(self.try_login("pw-123456!").status_code, 200)
+
+    def test_unknown_email_answers_like_a_known_one(self):
+        codes = [self.try_login("nope", "ghost@example.com").status_code for _ in range(MAX_ATTEMPTS + 1)]
+        self.assertEqual(codes, [400] * MAX_ATTEMPTS + [429])
+
+    def test_admin_login_has_the_same_limit(self):
+        get_user_model().objects.create_superuser("boss", "", "pw-123456!")
+        login = lambda pw: Client().post("/admin/login/", {"username": "boss", "password": pw})
+        for _ in range(MAX_ATTEMPTS):
+            self.assertContains(login("nope"), "Please enter the correct")
+        self.assertContains(login("pw-123456!"), "Too many wrong passwords")
+        LoginAttempt.objects.all().delete()
+        self.assertEqual(login("pw-123456!").status_code, 302)
+
+    def test_demo_login_needs_demo_mode_and_never_opens_staff(self):
+        user = get_user_model().objects.create_user(demo.DEMO_USERNAME, demo.DEMO_EMAIL)
+        post = lambda: APIClient().post("/api/auth/demo")
+        self.assertEqual(post().status_code, 200)
+        with override_settings(DEMO_MODE=False):
+            self.assertEqual(post().status_code, 404)
+        user.is_staff = True
+        user.save()
+        self.assertEqual(post().status_code, 404)
 
 
 class OrderFlowTests(ApiTestCase):

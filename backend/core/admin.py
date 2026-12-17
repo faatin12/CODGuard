@@ -1,6 +1,9 @@
 from django.contrib import admin
 
+from .auth import LimitedAdminLoginForm
 from .models import Assessment, Buyer, CallAttempt, Order, Seller
+
+admin.site.login_form = LimitedAdminLoginForm
 
 
 @admin.register(Seller)

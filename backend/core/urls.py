@@ -6,6 +6,7 @@ from . import api
 urlpatterns = [
     path("auth/csrf", api.CsrfView.as_view()),
     path("auth/login", api.LoginView.as_view()),
+    path("auth/demo", api.DemoLoginView.as_view()),
     path("auth/logout", api.LogoutView.as_view()),
     path("auth/me", api.MeView.as_view()),
     path("seller/settings", api.SettingsView.as_view()),
