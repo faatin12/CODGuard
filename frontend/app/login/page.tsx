@@ -25,7 +25,9 @@ export default function LoginPage() {
     try {
       await send(path, credentials);
       setPassword("");
-      router.replace("/orders");
+      // Only same-site paths: "//host" would be an open redirect.
+      const next = new URLSearchParams(window.location.search).get("next") ?? "";
+      router.replace(/^\/(?!\/)/.test(next) ? next : "/orders");
     } catch (e) {
       setError(e);
     } finally {

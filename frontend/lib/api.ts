@@ -30,7 +30,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (res.status === 401 && window.location.pathname !== "/login") {
     // A full load also drops cached data from the ended session.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/login");
+    window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   }
   if (typeof body?.error === "string") throw new ApiError(res.status, body.error);
   if (res.status === 400 && body) throw new ApiError(400, "validation", body);

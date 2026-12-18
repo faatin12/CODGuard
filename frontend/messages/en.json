@@ -183,5 +183,8 @@
   "error.call_provider_error": "Could not start the call. Phone the buyer yourself.",
   "error.too_many_rows": "The file has too many rows.",
   "orders.status": "Status",
-  "orders.anyStatus": "Any status"
+  "orders.anyStatus": "Any status",
+  "orders.pick": "Pick an order from the list.",
+  "orders.anyAction": "Any action",
+  "orders.action": "Action"
 }

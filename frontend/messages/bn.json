@@ -183,5 +183,8 @@
   "error.call_provider_error": "কল শুরু করা যায়নি। ক্রেতাকে নিজে ফোন করুন।",
   "error.too_many_rows": "ফাইলে অনেক বেশি সারি আছে।",
   "orders.status": "অবস্থা",
-  "orders.anyStatus": "যেকোনো অবস্থা"
+  "orders.anyStatus": "যেকোনো অবস্থা",
+  "orders.pick": "তালিকা থেকে একটি অর্ডার বেছে নিন।",
+  "orders.anyAction": "যেকোনো সিদ্ধান্ত",
+  "orders.action": "সিদ্ধান্ত"
 }

@@ -3,7 +3,8 @@
 ### Status (18 Dec 2026)
 
 Built: every screen in the table below, plus the Retell call panel (`CallPanel`), the CSV tab, the status filter on `/orders`, and `not-found` / `error` pages. Header links reach Dashboard and Settings.
-Not built: the event timeline (the API has no events endpoint), the action filter on `/orders`, bottom tab bar and desktop split view (see [ux-flows.md](ux-flows.md)).
+Also built (18 Dec): `AppNav` (bottom tab bar on phones, left sidebar at ≥1024px; the header keeps only logo, language and logout), desktop split view for `/orders` + `/orders/[id]` (`orders/layout.tsx` → `shell.tsx` → `list.tsx`), status and action filters stored in the query string, and the 401 redirect to `/login?next=<path>` (login accepts only paths starting with a single `/`).
+Not built: the event timeline (the API has no events endpoint), and everything in ux-flows.md section 8.2 that needs a backend change.
 Decisions: the dashboard uses plain HTML bars, like the EV chart, instead of Recharts. `CallPanel` sits outside the status-keyed `OrderActions` so the status change to `calling` does not unmount a live call. The CSV upload uses `fetch` with `FormData` directly because `send` is JSON-only.
 
 ### Run it locally
