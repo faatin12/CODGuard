@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, ScaleIcon } from "lucide-react";
 import useSWR, { useSWRConfig } from "swr";
+import { CallPanel } from "@/components/call-panel";
 import { EvChart } from "@/components/ev-chart";
 import { LoadError } from "@/components/load-error";
 import { OrderActions } from "@/components/order-actions";
@@ -58,6 +59,8 @@ export function OrderView() {
             ) : (
               <ControlNote />
             )}
+            {((order.status === "assessed" && order.assessment?.final_action === "call") ||
+              order.status === "calling") && <CallPanel order={order} onChange={changed} />}
             {/* Keyed by status, so half-filled inputs do not carry over to the next step. */}
             <OrderActions key={`${order.id}-${order.status}`} order={order} onChange={changed} />
           </div>

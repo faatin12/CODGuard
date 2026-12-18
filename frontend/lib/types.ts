@@ -73,3 +73,37 @@ export type Me = {
 };
 
 export type SellerSettings = { shop_name: string; advance_amount: number };
+
+export type Summary = {
+  orders: number;
+  delivered: number;
+  returned: number;
+  return_rate: number;
+  control_return_rate: number | null;
+  est_saved: number;
+  est_saved_method: "control" | "expected";
+  actions: Record<Action, number>;
+  overrides: number;
+  advance_by_district: { district: string; asked: number; total: number }[];
+};
+
+export type FullSettings = SellerSettings & {
+  default_margin: number;
+  return_cost: number;
+  call_cost: number;
+  p_confirm_default: number;
+  p_return_after_call: number;
+  p_pay_advance_default: number;
+  p_return_after_adv: number;
+  uncertain_band: number;
+  control_share: number;
+  webhook_token: string;
+  learned: {
+    a: number | null;
+    p_c: number | null;
+    b: number | null;
+    p_a: number | null;
+    n: { a: number; p_c: number; b: number; p_a: number };
+    min_n: number;
+  };
+};

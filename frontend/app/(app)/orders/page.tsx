@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { LoadError } from "@/components/load-error";
 import { RiskBadge } from "@/components/risk-badge";
@@ -15,13 +16,23 @@ import { useT } from "@/lib/i18n";
 import type { Order, Page } from "@/lib/types";
 
 type Filter = "all" | "review";
+const STATUSES = ["assessed", "calling", "awaiting_advance", "shipped", "delivered", "returned", "cancelled"] as const;
 
 export default function OrdersPage() {
+  return (
+    <Suspense>
+      <Orders />
+    </Suspense>
+  );
+}
+
+function Orders() {
   const { t } = useT();
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>(useSearchParams().get("review") === "1" ? "review" : "all");
   const [page, setPage] = useState(1);
+  const [status, setStatus] = useState("");
   const { data, error, isLoading, mutate } = useSWR<Page<Order>>(
-    `/api/orders?page=${page}${filter === "review" ? "&review=1" : ""}`,
+    `/api/orders?page=${page}${filter === "review" ? "&review=1" : ""}${status ? `&status=${status}` : ""}`,
     get,
   );
 
@@ -46,6 +57,23 @@ export default function OrdersPage() {
           </TabsList>
         </Tabs>
       </div>
+      <select
+        aria-label={t("orders.status")}
+        className="h-11 self-start rounded-md border bg-background px-3"
+        value={status}
+        onChange={(e) => {
+          setStatus(e.target.value);
+          setPage(1);
+        }}
+      >
+        <option value="">{t("orders.anyStatus")}</option>
+        {STATUSES.map((s) => (
+          <option key={s} value={s}>
+            {t(`status.${s}`)}
+          </option>
+        ))}
+      </select>
+
 
       {error && !data && <LoadError error={error} onRetry={() => mutate()} />}
       {isLoading && (

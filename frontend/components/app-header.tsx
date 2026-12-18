@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LogOutIcon, PlusIcon } from "lucide-react";
+import { LayoutDashboardIcon, LogOutIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import { toast } from "sonner";
 import useSWR from "swr";
 import { LangToggle } from "@/components/lang-toggle";
@@ -33,6 +33,22 @@ export function AppHeader() {
           <span className="min-h-4 truncate text-xs text-muted-foreground">{me?.seller?.shop_name}</span>
         </Link>
         <LangToggle />
+
+        {[
+          ["/dashboard", "nav.dashboard", LayoutDashboardIcon],
+          ["/settings", "nav.settings", SettingsIcon],
+        ].map(([href, key, Icon]) => (
+          <Link
+            key={href as string}
+            href={href as string}
+            aria-label={t(key as "nav.dashboard")}
+            title={t(key as "nav.dashboard")}
+            className={buttonVariants({ variant: "ghost", className: "h-11 px-3" })}
+          >
+            <Icon aria-hidden />
+            <span className="max-md:hidden">{t(key as "nav.dashboard")}</span>
+          </Link>
+        ))}
         <Link href="/orders/new" aria-label={t("nav.new")} className={buttonVariants({ className: "h-11 px-3" })}>
           <PlusIcon aria-hidden />
           <span className="max-sm:hidden">{t("nav.new")}</span>

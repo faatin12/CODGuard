@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { send } from "@/lib/api";
+import { ApiError, send } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { SAMPLES } from "@/lib/samples";
 import type { Extracted, Order } from "@/lib/types";
@@ -57,6 +57,9 @@ export default function NewOrderPage() {
           </TabsTrigger>
           <TabsTrigger value="form" className="px-3">
             {t("new.form")}
+          </TabsTrigger>
+          <TabsTrigger value="csv" className="px-3">
+            {t("new.csv")}
           </TabsTrigger>
         </TabsList>
 
@@ -107,11 +110,67 @@ export default function NewOrderPage() {
           )}
         </TabsContent>
 
+        <TabsContent value="csv">
+          <CsvUpload />
+        </TabsContent>
+
         <TabsContent value="form">
           <OrderForm key={formKey} initial={EMPTY_FIELDS} onCreated={created} />
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+function CsvUpload() {
+  const { t, errorText } = useT();
+  const router = useRouter();
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState<{ row: number; msg: string }[]>([]);
+
+  async function upload(e: React.FormEvent) {
+    e.preventDefault();
+    if (!file) return;
+    setBusy(true);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const csrf = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1] ?? "";
+      const res = await fetch("/api/orders/import", {
+        method: "POST",
+        body,
+        headers: { "X-CSRFToken": csrf },
+        credentials: "same-origin",
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json) throw new ApiError(res.status, json?.error ?? "server");
+      toast.success(t("new.csvDone", { n: json.created }));
+      setErrors(json.errors);
+      if (json.errors.length === 0) router.push("/orders?review=1");
+    } catch (error) {
+      toast.error(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={upload} className="flex flex-col gap-3">
+      <Label htmlFor="csv">{t("new.csvFile")}</Label>
+      <p className="text-muted-foreground">{t("new.csvHint")}</p>
+      <input id="csv" type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+      <Button type="submit" className="h-11 text-base" disabled={busy || !file}>
+        {busy ? t("common.loading") : t("new.csvUpload")}
+      </Button>
+      {errors.length > 0 && (
+        <ul className="flex flex-col gap-1 rounded-lg bg-amber-50 p-3 text-amber-950">
+          {errors.map((er) => (
+            <li key={er.row}>{t("new.csvRow", { row: er.row, msg: er.msg })}</li>
+          ))}
+        </ul>
+      )}
+    </form>
   );
 }
 

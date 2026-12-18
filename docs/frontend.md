@@ -1,9 +1,10 @@
 # Frontend — Next.js
 
-### Status (17 Dec 2026)
+### Status (18 Dec 2026)
 
-Built: `/login`, `/orders` (with the review tab), `/orders/new` (paste and form tabs), `/orders/[id]` (recommendation, decision, override, advance panel, outcome).
-Not built yet: `/dashboard`, `/settings`, the CSV tab, the Retell call panel, the status/action filters on `/orders`, and the event timeline.
+Built: every screen in the table below, plus the Retell call panel (`CallPanel`), the CSV tab, the status filter on `/orders`, and `not-found` / `error` pages. Header links reach Dashboard and Settings.
+Not built: the event timeline (the API has no events endpoint), the action filter on `/orders`, bottom tab bar and desktop split view (see [ux-flows.md](ux-flows.md)).
+Decisions: the dashboard uses plain HTML bars, like the EV chart, instead of Recharts. `CallPanel` sits outside the status-keyed `OrderActions` so the status change to `calling` does not unmount a live call. The CSV upload uses `fetch` with `FormData` directly because `send` is JSON-only.
 
 ### Run it locally
 
@@ -19,7 +20,7 @@ Restart `npm run dev` after changing `BACKEND_URL`. For `npm run build`, the val
 - Tailwind + shadcn/ui (set up with `npx shadcn@latest init`; add components with `npx shadcn@latest add <name>`, which copies them into `components/ui/`)
 - SWR for data fetching
 - Recharts through the shadcn `Chart` component, for the dashboard. The EV chart is plain HTML: it has three bars with every value printed beside them, so a chart library added weight but nothing to read
-- `retell-client-js-sdk` for web calls (not installed yet; add it with the call panel)
+- `retell-client-js-sdk` for web calls 
 - `next/font` with **Hind Siliguri** or **Noto Sans Bengali** for Bangla text
 
 Do not add a global state library. Server state lives in SWR; the language choice lives in one React context saved to `localStorage`.
@@ -93,7 +94,7 @@ Use shadcn components as they are: Button, Card, Tabs, Input, Textarea, Label, S
 - `OrderActions`: the next step for each status (decide, after a call, advance, outcome)
 - `OrderForm`: shared by the paste and form tabs
 - `AppHeader`, `LangToggle`, `LoadError`
-- `CallPanel` (not built yet)
+- `CallPanel`
 
 Next.js keeps a page mounted after you navigate away (`cacheComponents`), so a form must clear its own state after submitting. `/orders/new` does this in `created()`.
 

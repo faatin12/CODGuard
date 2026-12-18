@@ -18,6 +18,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "recharts": "^3.8.0",
+    "retell-client-js-sdk": "^3.0.5",
     "shadcn": "^4.24.1",
     "sonner": "^2.0.8",
     "swr": "^2.5.1",
