@@ -67,10 +67,10 @@ function Orders() {
           </TabsList>
         </Tabs>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <select
           aria-label={t("orders.status")}
-          className="h-11 rounded-md border bg-background px-3"
+          className="h-11 min-w-0 rounded-md border bg-background px-3"
           value={status}
           onChange={(e) => setParams({ status: e.target.value })}
         >
@@ -83,7 +83,7 @@ function Orders() {
         </select>
         <select
           aria-label={t("orders.action")}
-          className="h-11 rounded-md border bg-background px-3"
+          className="h-11 min-w-0 rounded-md border bg-background px-3"
           value={recommended}
           onChange={(e) => setParams({ recommended: e.target.value })}
         >
@@ -106,13 +106,13 @@ function Orders() {
       )}
       {data?.count === 0 && (
         <p className="py-10 text-center text-muted-foreground">
-          {t(filter === "review" ? "orders.reviewEmpty" : "orders.empty")}
+          {t(status || recommended || page > 1 ? "orders.noMatch" : filter === "review" ? "orders.reviewEmpty" : "orders.empty")}
         </p>
       )}
       {data && data.count > 0 && (
         <ul className="divide-y overflow-hidden rounded-lg border">
           {data.results.map((order) => (
-            <OrderRow key={order.id} order={order} />
+            <OrderRow key={order.id} order={order} filters={params.toString()} />
           ))}
         </ul>
       )}
@@ -130,14 +130,14 @@ function Orders() {
   );
 }
 
-function OrderRow({ order }: { order: Order }) {
+function OrderRow({ order, filters }: { order: Order; filters: string }) {
   const { t } = useT();
   const a = order.assessment;
   const open = order.status === "assessed";
   return (
     <li>
       <Link
-        href={`/orders/${order.id}`}
+        href={`/orders/${order.id}${filters && `?${filters}`}`}
         className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 -outline-offset-2 hover:bg-muted/60"
       >
         <span className="min-w-0 truncate font-medium">{order.buyer.name || t("orders.unnamed")}</span>
@@ -146,7 +146,7 @@ function OrderRow({ order }: { order: Order }) {
           {[`#${order.id}`, order.product, order.thana, order.district].filter(Boolean).join(" · ")}
         </span>
         <Badge variant="outline" className="h-6 justify-self-end">
-          {open && a?.final_action === "call" ? t("status.call") : t(`status.${order.status}`)}
+          {open && order.final_action === "call" ? t("status.call") : t(`status.${order.status}`)}
         </Badge>
         {a && (
           <span className="col-span-2 flex flex-wrap items-center gap-2 text-sm">

@@ -81,7 +81,8 @@ export default function DashboardPage() {
             <section className="flex flex-col gap-3">
               <h2 className="text-lg font-semibold">{t("dash.compare")}</h2>
               <Bar label={t("dash.withGuard")} value={data.return_rate} text={percent(data.return_rate)} max={1} />
-              {data.control_return_rate === null ? (
+              {/* The API switches to "control" once both groups have 5 results. Fewer say nothing reliable. */}
+              {data.control_return_rate === null || data.est_saved_method !== "control" ? (
                 <p className="text-muted-foreground">{t("dash.noControl")}</p>
               ) : (
                 <Bar
@@ -149,8 +150,8 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 function Bar({ label, value, text, max }: { label: string; value: number; text: string; max: number }) {
   return (
-    <div className="grid grid-cols-[7rem_1fr_3rem] items-center gap-3">
-      <span className="truncate text-sm">{label}</span>
+    <div className="grid grid-cols-[8.5rem_1fr_3rem] items-center gap-3">
+      <span className="text-sm">{label}</span>
       <span className="h-4 rounded bg-muted">
         <span className="block h-full rounded bg-primary" style={{ width: `${(value / max) * 100}%` }} />
       </span>

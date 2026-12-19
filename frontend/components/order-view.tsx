@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, ScaleIcon } from "lucide-react";
 import useSWR, { useSWRConfig } from "swr";
 import { CallPanel } from "@/components/call-panel";
@@ -20,6 +20,7 @@ import type { Assessment, Order } from "@/lib/types";
 
 export function OrderView() {
   const { id } = useParams<{ id: string }>();
+  const filters = useSearchParams().toString(); // the list's filters, kept for the way back
   const { t } = useT();
   const { mutate: mutateAll } = useSWRConfig();
   const { data: order, error, mutate } = useSWR<Order>(`/api/orders/${id}`, get, {
@@ -32,10 +33,17 @@ export function OrderView() {
     mutateAll((key) => typeof key === "string" && key.startsWith("/api/orders?"));
   }
 
+  // Keyed by status, so half-filled inputs do not carry over to the next step.
+  const actions = order && <OrderActions key={`${order.id}-${order.status}`} order={order} onChange={changed} />;
+  const callable =
+    order && ((order.status === "assessed" && order.final_action === "call") || order.status === "calling");
+
   return (
-    <div className="flex flex-col gap-5">
+    <div className="@container flex flex-col gap-5">
       <div className="flex flex-col items-start">
-        <Link href="/orders" className="flex h-11 items-center gap-1.5 text-muted-foreground hover:text-foreground">
+        <Link
+          href={filters ? `/orders?${filters}` : "/orders"}
+          className="flex h-11 items-center gap-1.5 text-muted-foreground hover:text-foreground">
           <ArrowLeftIcon aria-hidden className="size-4" />
           {t("order.back")}
         </Link>
@@ -52,17 +60,20 @@ export function OrderView() {
       {error && !order && <LoadError error={error} onRetry={() => mutate()} />}
       {!order && !error && <Skeleton className="h-96" />}
       {order && (
-        <div className="grid items-start gap-6 md:grid-cols-[3fr_2fr] md:gap-8">
+        <div className="grid items-start gap-6 @2xl:grid-cols-[3fr_2fr] @2xl:gap-8">
           <div className="flex min-w-0 flex-col gap-6">
             {order.assessment ? (
               <Recommendation assessment={order.assessment} open={order.status === "assessed"} />
             ) : (
               <ControlNote />
             )}
-            {((order.status === "assessed" && order.assessment?.final_action === "call") ||
-              order.status === "calling") && <CallPanel order={order} onChange={changed} />}
-            {/* Keyed by status, so half-filled inputs do not carry over to the next step. */}
-            <OrderActions key={`${order.id}-${order.status}`} order={order} onChange={changed} />
+            {callable ? (
+              <CallPanel key={order.id} order={order} onChange={changed}>
+                {actions}
+              </CallPanel>
+            ) : (
+              actions
+            )}
           </div>
           <Details order={order} />
         </div>
@@ -155,8 +166,8 @@ function Details({ order }: { order: Order }) {
     [t("order.profit"), taka(order.profit)],
     [t("order.created"), dateTime(order.created_at, lang)],
   ];
-  if (order.assessment?.final_action) {
-    rows.push([t("order.yourChoice"), t(`action.${order.assessment.final_action}`)]);
+  if (order.final_action) {
+    rows.push([t("order.yourChoice"), t(`action.${order.final_action}`)]);
   }
   if (order.advance_payment_id) rows.push([t("order.paymentId"), order.advance_payment_id]);
 

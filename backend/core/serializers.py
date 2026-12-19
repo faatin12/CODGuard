@@ -40,13 +40,14 @@ def order_queryset():
 class OrderSerializer(serializers.ModelSerializer):
     buyer = serializers.SerializerMethodField()
     assessment = serializers.SerializerMethodField()
+    final_action = serializers.SerializerMethodField()
     latest_call = serializers.SerializerMethodField()
     profit = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
         fields = ["id", "source", "status", "buyer", "product", "quantity", "price", "profit", "address_raw",
-                  "district", "thana", "is_control", "assessment", "latest_call", "advance_payment_id",
+                  "district", "thana", "is_control", "final_action", "assessment", "latest_call", "advance_payment_id",
                   "created_at"]
 
     def get_buyer(self, o):
@@ -59,6 +60,10 @@ class OrderSerializer(serializers.ModelSerializer):
 
     def get_profit(self, o):
         return o.profit if o.profit is not None else o.seller.default_margin
+
+    def get_final_action(self, o):
+        # The seller's own choice, so it is safe to show on control orders too.
+        return getattr(getattr(o, "assessment", None), "final_action", None)
 
     def get_assessment(self, o):
         # Control orders never show the recommendation: that keeps the pilot comparison valid.

@@ -4,8 +4,10 @@
 
 Built: every screen in the table below, plus the Retell call panel (`CallPanel`), the CSV tab, the status filter on `/orders`, and `not-found` / `error` pages. Header links reach Dashboard and Settings.
 Also built (18 Dec): `AppNav` (bottom tab bar on phones, left sidebar at ≥1024px; the header keeps only logo, language and logout), desktop split view for `/orders` + `/orders/[id]` (`orders/layout.tsx` → `shell.tsx` → `list.tsx`), status and action filters stored in the query string, and the 401 redirect to `/login?next=<path>` (login accepts only paths starting with a single `/`).
+Fixed (19 Dec): an order stuck in `calling` no longer dead-ends. When no call is running on the device, `CallPanel` shows "no result yet", Call again, and the Ship / Ask for advance buttons (the API already accepts a decision while `calling`). `OrderView` is the only poller (3 s). If calls are not configured, the panel hides and the seller phones the buyer.
+Other rules (19 Dec): the open order keeps the list's query string, so filters survive. The dashboard shows the comparison group only once the API's method is `control` (5+ results in each group), and Settings calls a rate "learned" only from `min_n` orders on, because below that the backend uses the default.
 Not built: the event timeline (the API has no events endpoint), and everything in ux-flows.md section 8.2 that needs a backend change.
-Decisions: the dashboard uses plain HTML bars, like the EV chart, instead of Recharts. `CallPanel` sits outside the status-keyed `OrderActions` so the status change to `calling` does not unmount a live call. The CSV upload uses `fetch` with `FormData` directly because `send` is JSON-only.
+Decisions: the dashboard uses plain HTML bars, like the EV chart, instead of Recharts. `CallPanel` sits outside the status-keyed `OrderActions` so the status change to `calling` does not unmount a live call. `send` also accepts `FormData`, for the CSV upload.
 
 ### Run it locally
 
@@ -77,7 +79,7 @@ A second button, "Call buyer's phone", uses `mode:"phone"`. Show it only when th
 - Show a Bangla message template with the amount and the shop name, and a Copy button.
 - Show a payment ID field and a Save button. Saving sets the status to `shipped`.
 
-**Until the call panel exists:** pressing Call only records the decision. The page then asks the seller to phone the buyer themselves and choose Ship or Ask for the delivery charge. The page already shows `latest_call.outcome` and the corrected address if they exist, and polls every 3 s while the status is `calling`.
+**After pressing Call:** the decision is recorded (`final_action`) and the call panel opens. The seller can also phone the buyer themselves and choose Ship or Ask for the delivery charge. The page already shows `latest_call.outcome` and the corrected address if they exist, and polls every 3 s while the status is `calling`.
 
 **Control orders** have `assessment: null`. The page explains that the recommendation is hidden on purpose, and still lets the seller choose an action.
 

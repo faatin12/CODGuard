@@ -36,18 +36,17 @@ export function OrderActions({ order, onChange }: { order: Order; onChange: (ord
   switch (order.status) {
     case "new":
     case "assessed":
+    case "calling": // only reached when no call is running here: the call failed or its result never came
       return (
         <div className="flex flex-col gap-5">
           <CallResult order={order} {...panel} />
-          {order.assessment?.final_action === "call" ? (
+          {order.final_action === "call" ? (
             <AfterCall called={order.latest_call !== null} {...panel} />
           ) : (
             <Decide order={order} {...panel} />
           )}
         </div>
       );
-    case "calling":
-      return <p role="status">{t("order.calling")}</p>;
     case "awaiting_advance":
       return <Advance {...panel} />;
     case "shipped":
@@ -71,6 +70,8 @@ function Decide({ order, busy, run }: PanelProps & { order: Order }) {
   const [other, setOther] = useState<Action | null>(null);
   const [note, setNote] = useState("");
   const recommended = order.assessment?.recommended;
+  // When it is the seller's call, no button is highlighted: that would contradict the message.
+  const highlight = order.assessment?.uncertain ? undefined : recommended;
   const options = recommended ? [recommended, ...ACTIONS.filter((a) => a !== recommended)] : ACTIONS;
 
   return (
@@ -80,7 +81,7 @@ function Decide({ order, busy, run }: PanelProps & { order: Order }) {
         {options.map((action) => (
           <Button
             key={action}
-            variant={action === recommended ? "default" : "outline"}
+            variant={action === highlight ? "default" : "outline"}
             className="h-11 text-base"
             disabled={busy}
             onClick={() => {
@@ -131,7 +132,7 @@ function AfterCall({ called, busy, run }: PanelProps & { called: boolean }) {
       {called ? (
         <Heading title={t("order.decide")} />
       ) : (
-        <Heading title={t("order.callTitle")} text={t("order.callText")} />
+        <Heading title={t("order.decide")} text={t("order.callText")} />
       )}
       <div className="flex flex-col gap-2">
         <Button className="h-11 text-base" disabled={busy} onClick={() => run("decision", { action: "ship" })}>

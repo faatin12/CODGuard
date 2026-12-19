@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { LoadError } from "@/components/load-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +50,7 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
       ),
     ),
   );
+  const { mutate } = useSWRConfig();
   const [busy, setBusy] = useState(false);
   const webhook = `${window.location.origin}/api/hooks/orders/${data.webhook_token}`;
 
@@ -58,6 +59,7 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
     setBusy(true);
     try {
       onSaved(await send<FullSettings>("/api/seller/settings", form, "PATCH"));
+      mutate("/api/auth/me"); // the header shows the shop name
       toast.success(t("common.saved"));
     } catch (error) {
       toast.error(errorText(error));
@@ -66,13 +68,15 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
     }
   }
 
-  const field = (name: string, label: MessageKey, hint?: string, type = "number") => (
+  const field = (name: string, label: MessageKey, hint?: string, type = "number", max?: number) => (
     <div className="flex flex-col gap-1.5" key={name}>
       <Label htmlFor={name}>{t(label)}</Label>
       <Input
         id={name}
         type={type}
         step="any"
+        max={max}
+        maxLength={type === "text" ? 120 : undefined}
         min={type === "number" ? 0 : undefined}
         required
         className="h-11"
@@ -86,7 +90,8 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
   function learned(key: "a" | "p_c" | "b" | "p_a") {
     const rate = data.learned[key];
     const n = data.learned.n[key];
-    return rate === null
+    // Below min_n orders the backend still uses the default, so do not call the rate learned.
+    return rate === null || n < data.learned.min_n
       ? t("settings.notEnough", { n, min: data.learned.min_n })
       : t("settings.learned", { rate: percent(rate), n });
   }
@@ -94,9 +99,9 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
   async function copy() {
     try {
       await navigator.clipboard.writeText(webhook);
-      toast.success(t("order.copied"));
+      toast.success(t("common.copied"));
     } catch {
-      toast.error(t("order.copyFailed"));
+      toast.error(t("common.copyFailed"));
     }
   }
 
@@ -106,9 +111,9 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
       <h2 className="text-lg font-semibold">{t("settings.costs")}</h2>
       {MONEY.map(([name, label]) => field(name, label))}
       <h2 className="text-lg font-semibold">{t("settings.chances")}</h2>
-      {CHANCES.map(([name, label, key]) => field(name, label, learned(key)))}
+      {CHANCES.map(([name, label, key]) => field(name, label, learned(key), "number", 1))}
       {field("uncertain_band", "settings.band", t("settings.bandHint"))}
-      {field("control_share", "settings.control")}
+      {field("control_share", "settings.control", undefined, "number", 1)}
       <Button type="submit" className="h-11 text-base" disabled={busy}>
         {t("common.save")}
       </Button>
