@@ -4,7 +4,14 @@
 
 Built: every screen in the table below, plus the Retell call panel (`CallPanel`), the CSV tab, the status filter on `/orders`, and `not-found` / `error` pages. Header links reach Dashboard and Settings.
 Also built (18 Dec): `AppNav` (bottom tab bar on phones, left sidebar at ≥1024px; the header keeps only logo, language and logout), desktop split view for `/orders` + `/orders/[id]` (`orders/layout.tsx` → `shell.tsx` → `list.tsx`), status and action filters stored in the query string, and the 401 redirect to `/login?next=<path>` (login accepts only paths starting with a single `/`).
-Not built: the event timeline (the API has no events endpoint), and everything in ux-flows.md section 8.2 that needs a backend change.
+Mockups (19 Dec, frontend only, until the API has them): failed-call recovery ("Check again" / "Phone the buyer yourself" after a 30 s wait, a hint after no_answer/unclear) and **Cancel order**. Cancel calls `POST /api/orders/{id}/cancel`; on 404/405 it falls back to `lib/mock-cancel.ts`, which keeps cancelled ids in `localStorage` (this browser only, not counted on the dashboard). Remove the fallback when the endpoint lands (ux-flows.md 8.2). Logo assets: `public/logo.png`, `app/icon.png`, `app/apple-icon.png`, `app/favicon.ico`.
+Event timeline is a mockup too: `Timeline` in `order-view.tsx` rebuilds the steps from order fields, so only "Order added" has a time. Replace it with `Order.events` when the API has it.
+Duplicate-phone warning is a mockup: `DuplicateWarning` in `order-form.tsx` matches the last 3 phone digits plus the same name against the newest page of open orders (phones are stored masked). It never blocks submit. Replace with `Extracted.duplicate_of` from the API.
+`/orders/new` keeps its draft in `sessionStorage` (`lib/draft.ts`): the pasted chat, the extraction, and the edited fields of each tab. It is cleared when an order is created and when the chat text changes; it clears when the tab closes.
+`OfflineBanner` (in the app layout) shows while `navigator.onLine` is false. Writes are not queued: they fail with the "No connection" toast, as ux-flows.md decides.
+"Tried N times" after a failed call is a mockup: `lib/mock-calls.ts` counts calls started from this browser (API only has `latest_call`). Replace with `Order.call_count`.
+375px Bangla check (20 Dec): `/login`, `/orders`, order pages, `/orders/new`, `/dashboard`, `/settings` have no horizontal overflow, and every button, link and tab is at least 44px tall. Not covered: the open call panel (needs a live Retell call) and a real long Bangla address.
+Not built: everything in ux-flows.md section 8.2 that needs a backend change.
 Decisions: the dashboard uses plain HTML bars, like the EV chart, instead of Recharts. `CallPanel` sits outside the status-keyed `OrderActions` so the status change to `calling` does not unmount a live call. The CSV upload uses `fetch` with `FormData` directly because `send` is JSON-only.
 
 ### Run it locally

@@ -1,14 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { EMPTY_FIELDS, OrderForm, type OrderFields } from "@/components/order-form";
+import {
+  EMPTY_FIELDS,
+  OrderForm,
+  type OrderFields,
+} from "@/components/order-form";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, send } from "@/lib/api";
+import { loadDraft, saveDraft } from "@/lib/draft";
 import { useT } from "@/lib/i18n";
 import { SAMPLES } from "@/lib/samples";
 import type { Extracted, Order } from "@/lib/types";
@@ -27,12 +32,27 @@ export default function NewOrderPage() {
   function changeChat(text: string) {
     setChat(text);
     setResult(null);
+    saveDraft("paste", null); // edited fields belonged to the old extraction
   }
+
+  useEffect(() => {
+    const saved = loadDraft<{ chat: string; result: Extracted | null }>("chat");
+    if (saved) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is client-only
+      setChat(saved.chat);
+      setResult(saved.result);
+    }
+  }, []);
+  useEffect(() => {
+    saveDraft("chat", chat ? { chat, result } : null);
+  }, [chat, result]);
 
   async function extract() {
     setReading(true);
     try {
-      setResult(await send<Extracted>("/api/orders/extract", { text: chat.trim() }));
+      setResult(
+        await send<Extracted>("/api/orders/extract", { text: chat.trim() }),
+      );
     } catch (error) {
       toast.error(errorText(error));
     } finally {
@@ -51,14 +71,14 @@ export default function NewOrderPage() {
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <h1 className="text-2xl font-semibold">{t("new.title")}</h1>
       <Tabs defaultValue="paste" className="gap-5">
-        <TabsList className="h-11!">
-          <TabsTrigger value="paste" className="px-3">
+        <TabsList className="h-11! p-0">
+          <TabsTrigger value="paste" className="h-full! px-3">
             {t("new.paste")}
           </TabsTrigger>
-          <TabsTrigger value="form" className="px-3">
+          <TabsTrigger value="form" className="h-full! px-3">
             {t("new.form")}
           </TabsTrigger>
-          <TabsTrigger value="csv" className="px-3">
+          <TabsTrigger value="csv" className="h-full! px-3">
             {t("new.csv")}
           </TabsTrigger>
         </TabsList>
@@ -80,7 +100,9 @@ export default function NewOrderPage() {
             />
             {DEMO && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-muted-foreground">{t("new.samples")}</span>
+                <span className="text-muted-foreground">
+                  {t("new.samples")}
+                </span>
                 {(["A", "B", "C"] as const).map((key) => (
                   <Button
                     key={key}
@@ -96,7 +118,11 @@ export default function NewOrderPage() {
               </div>
             )}
             {!result && (
-              <Button className="mt-2 h-11 text-base" disabled={reading || !chat.trim()} onClick={extract}>
+              <Button
+                className="mt-2 h-11 text-base"
+                disabled={reading || !chat.trim()}
+                onClick={extract}
+              >
                 {reading ? t("common.loading") : t("new.extract")}
               </Button>
             )}
@@ -105,7 +131,12 @@ export default function NewOrderPage() {
             <section className="flex flex-col gap-4 border-t pt-5">
               <h2 className="text-lg font-semibold">{t("new.check")}</h2>
               <ExtractNotes result={result} />
-              <OrderForm initial={toFields(result)} rawText={chat.trim()} onCreated={created} />
+              <OrderForm
+                draftKey="paste"
+                initial={toFields(result)}
+                rawText={chat.trim()}
+                onCreated={created}
+              />
             </section>
           )}
         </TabsContent>
@@ -115,7 +146,12 @@ export default function NewOrderPage() {
         </TabsContent>
 
         <TabsContent value="form">
-          <OrderForm key={formKey} initial={EMPTY_FIELDS} onCreated={created} />
+          <OrderForm
+            key={formKey}
+            draftKey="form"
+            initial={EMPTY_FIELDS}
+            onCreated={created}
+          />
         </TabsContent>
       </Tabs>
     </div>
@@ -136,7 +172,8 @@ function CsvUpload() {
     try {
       const body = new FormData();
       body.append("file", file);
-      const csrf = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1] ?? "";
+      const csrf =
+        document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1] ?? "";
       const res = await fetch("/api/orders/import", {
         method: "POST",
         body,
@@ -144,7 +181,8 @@ function CsvUpload() {
         credentials: "same-origin",
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json) throw new ApiError(res.status, json?.error ?? "server");
+      if (!res.ok || !json)
+        throw new ApiError(res.status, json?.error ?? "server");
       toast.success(t("new.csvDone", { n: json.created }));
       setErrors(json.errors);
       if (json.errors.length === 0) router.push("/orders?review=1");
@@ -159,14 +197,21 @@ function CsvUpload() {
     <form onSubmit={upload} className="flex flex-col gap-3">
       <Label htmlFor="csv">{t("new.csvFile")}</Label>
       <p className="text-muted-foreground">{t("new.csvHint")}</p>
-      <input id="csv" type="file" accept=".csv,text/csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+      <input
+        id="csv"
+        type="file"
+        accept=".csv,text/csv"
+        onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+      />
       <Button type="submit" className="h-11 text-base" disabled={busy || !file}>
         {busy ? t("common.loading") : t("new.csvUpload")}
       </Button>
       {errors.length > 0 && (
         <ul className="flex flex-col gap-1 rounded-lg bg-amber-50 p-3 text-amber-950">
           {errors.map((er) => (
-            <li key={er.row}>{t("new.csvRow", { row: er.row, msg: er.msg })}</li>
+            <li key={er.row}>
+              {t("new.csvRow", { row: er.row, msg: er.msg })}
+            </li>
           ))}
         </ul>
       )}
@@ -190,13 +235,24 @@ function ExtractNotes({ result }: { result: Extracted }) {
   const { t } = useT();
   const notes: string[] = [];
   if (result.missing.length > 0) {
-    notes.push(t("new.missing", { fields: result.missing.map((name) => t(`field.${name}`)).join(", ") }));
+    notes.push(
+      t("new.missing", {
+        fields: result.missing.map((name) => t(`field.${name}`)).join(", "),
+      }),
+    );
   }
-  if (result.fields.address && result.address_quality.weak) notes.push(t("new.weakAddress"));
-  if (result.other_phones.length > 0) notes.push(t("new.otherPhones", { phones: result.other_phones.join(", ") }));
+  if (result.fields.address && result.address_quality.weak)
+    notes.push(t("new.weakAddress"));
+  if (result.other_phones.length > 0)
+    notes.push(
+      t("new.otherPhones", { phones: result.other_phones.join(", ") }),
+    );
   if (notes.length === 0) return null;
   return (
-    <ul role="status" className="flex flex-col gap-1 rounded-lg bg-amber-50 p-3 text-amber-950">
+    <ul
+      role="status"
+      className="flex flex-col gap-1 rounded-lg bg-amber-50 p-3 text-amber-950"
+    >
       {notes.map((note) => (
         <li key={note}>{note}</li>
       ))}

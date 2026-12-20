@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { get, send } from "@/lib/api";
+import { ApiError } from "@/lib/api";
+import { cancelLocally } from "@/lib/mock-cancel";
+import { callCount } from "@/lib/mock-calls";
 import { useT } from "@/lib/i18n";
 import type { Action, Order, SellerSettings } from "@/lib/types";
 
@@ -16,7 +19,13 @@ type Run = (path: string, body: unknown) => Promise<void>;
 type PanelProps = { busy: boolean; run: Run };
 
 /** What the seller can do next, depending on where the order is. */
-export function OrderActions({ order, onChange }: { order: Order; onChange: (order: Order) => void }) {
+export function OrderActions({
+  order,
+  onChange,
+}: {
+  order: Order;
+  onChange: (order: Order) => void;
+}) {
   const { t, errorText } = useT();
   const [busy, setBusy] = useState(false);
 
@@ -33,28 +42,106 @@ export function OrderActions({ order, onChange }: { order: Order; onChange: (ord
   };
   const panel = { busy, run };
 
-  switch (order.status) {
-    case "new":
-    case "assessed":
-      return (
-        <div className="flex flex-col gap-5">
-          <CallResult order={order} {...panel} />
-          {order.assessment?.final_action === "call" ? (
-            <AfterCall called={order.latest_call !== null} {...panel} />
-          ) : (
-            <Decide order={order} {...panel} />
-          )}
-        </div>
-      );
-    case "calling":
-      return <p role="status">{t("order.calling")}</p>;
-    case "awaiting_advance":
-      return <Advance {...panel} />;
-    case "shipped":
-      return <Outcome {...panel} />;
-    default:
-      return null; // delivered, returned, cancelled: the status badge says it all
+  async function cancel() {
+    setBusy(true);
+    try {
+      let next: Order;
+      try {
+        next = await send<Order>(`/api/orders/${order.id}/cancel`);
+      } catch (error) {
+        if (!(error instanceof ApiError) || ![404, 405].includes(error.status))
+          throw error;
+        next = cancelLocally(order); // endpoint not built yet
+      }
+      onChange(next);
+      toast.success(t("order.cancelled"));
+    } catch (error) {
+      toast.error(errorText(error));
+    } finally {
+      setBusy(false);
+    }
   }
+
+  const body = (() => {
+    switch (order.status) {
+      case "new":
+      case "assessed":
+        return (
+          <div className="flex flex-col gap-5">
+            <CallResult order={order} {...panel} />
+            {order.assessment?.final_action === "call" ? (
+              <AfterCall
+                orderId={order.id}
+                called={order.latest_call !== null}
+                failed={
+                  order.latest_call?.outcome === "no_answer" ||
+                  order.latest_call?.outcome === "unclear"
+                }
+                {...panel}
+              />
+            ) : (
+              <Decide order={order} {...panel} />
+            )}
+          </div>
+        );
+      case "calling":
+        return <Calling {...panel} />;
+      case "awaiting_advance":
+        return <Advance {...panel} />;
+      case "shipped":
+        return <Outcome {...panel} />;
+      default:
+        return null; // delivered, returned, cancelled: the status badge says it all
+    }
+  })();
+  if (["delivered", "returned", "cancelled"].includes(order.status))
+    return body;
+  return (
+    <div className="flex flex-col gap-5">
+      {body}
+      <CancelOrder busy={busy} onConfirm={cancel} />
+    </div>
+  );
+}
+
+// Irreversible, so it is a ghost button that asks once more.
+function CancelOrder({
+  busy,
+  onConfirm,
+}: {
+  busy: boolean;
+  onConfirm: () => void;
+}) {
+  const { t } = useT();
+  const [ask, setAsk] = useState(false);
+  if (!ask)
+    return (
+      <Button
+        variant="ghost"
+        className="h-11 self-start text-muted-foreground"
+        onClick={() => setAsk(true)}
+      >
+        {t("order.cancel")}
+      </Button>
+    );
+  return (
+    <div role="alert" className="flex flex-col gap-3 rounded-lg bg-muted p-4">
+      <p>{t("order.cancelAsk")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="destructive"
+          className="h-11"
+          disabled={busy}
+          onClick={onConfirm}
+        >
+          {t("order.cancelYes")}
+        </Button>
+        <Button variant="ghost" className="h-11" onClick={() => setAsk(false)}>
+          {t("order.cancelNo")}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 function Heading({ title, text }: { title: string; text?: string }) {
@@ -71,7 +158,9 @@ function Decide({ order, busy, run }: PanelProps & { order: Order }) {
   const [other, setOther] = useState<Action | null>(null);
   const [note, setNote] = useState("");
   const recommended = order.assessment?.recommended;
-  const options = recommended ? [recommended, ...ACTIONS.filter((a) => a !== recommended)] : ACTIONS;
+  const options = recommended
+    ? [recommended, ...ACTIONS.filter((a) => a !== recommended)]
+    : ACTIONS;
 
   return (
     <section className="flex flex-col gap-3">
@@ -114,7 +203,12 @@ function Decide({ order, busy, run }: PanelProps & { order: Order }) {
             <Button type="submit" className="h-11" disabled={busy}>
               {t("order.confirmAction", { action: t(`action.${other}`) })}
             </Button>
-            <Button type="button" variant="ghost" className="h-11" onClick={() => setOther(null)}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11"
+              onClick={() => setOther(null)}
+            >
               {t("common.cancel")}
             </Button>
           </div>
@@ -124,17 +218,34 @@ function Decide({ order, busy, run }: PanelProps & { order: Order }) {
   );
 }
 
-function AfterCall({ called, busy, run }: PanelProps & { called: boolean }) {
+function AfterCall({
+  called,
+  failed,
+  orderId,
+  busy,
+  run,
+}: PanelProps & { called: boolean; failed?: boolean; orderId?: number }) {
   const { t } = useT();
   return (
     <section className="flex flex-col gap-3">
       {called ? (
-        <Heading title={t("order.decide")} />
+        <Heading
+          title={t("order.decide")}
+          text={
+            failed
+              ? `${t("order.tried")} ${t("order.triedCount", { n: Math.max(1, orderId ? callCount(orderId) : 1) })}`
+              : undefined
+          }
+        />
       ) : (
         <Heading title={t("order.callTitle")} text={t("order.callText")} />
       )}
       <div className="flex flex-col gap-2">
-        <Button className="h-11 text-base" disabled={busy} onClick={() => run("decision", { action: "ship" })}>
+        <Button
+          className="h-11 text-base"
+          disabled={busy}
+          onClick={() => run("decision", { action: "ship" })}
+        >
           {t("action.ship")}
         </Button>
         <Button
@@ -150,6 +261,27 @@ function AfterCall({ called, busy, run }: PanelProps & { called: boolean }) {
   );
 }
 
+function Calling({ busy, run }: PanelProps) {
+  const { t } = useT();
+  const [manual, setManual] = useState(false);
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <p role="status">{t("order.calling")}</p>
+      {manual ? (
+        <AfterCall called busy={busy} run={run} />
+      ) : (
+        <Button
+          variant="ghost"
+          className="h-11"
+          onClick={() => setManual(true)}
+        >
+          {t("call.manual")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function CallResult({ order, busy, run }: PanelProps & { order: Order }) {
   const { t } = useT();
   const call = order.latest_call;
@@ -157,11 +289,19 @@ function CallResult({ order, busy, run }: PanelProps & { order: Order }) {
   const address = call.corrected_address;
   return (
     <section className="flex flex-col items-start gap-2">
-      <Heading title={t("order.callResult")} text={t(`outcome.${call.outcome}`)} />
+      <Heading
+        title={t("order.callResult")}
+        text={t(`outcome.${call.outcome}`)}
+      />
       {address && address !== order.address_raw && (
         <>
           <p className="font-medium">{address}</p>
-          <Button variant="outline" className="h-11" disabled={busy} onClick={() => run("address", { address })}>
+          <Button
+            variant="outline"
+            className="h-11"
+            disabled={busy}
+            onClick={() => run("address", { address })}
+          >
             {t("order.acceptAddress")}
           </Button>
         </>
@@ -172,10 +312,16 @@ function CallResult({ order, busy, run }: PanelProps & { order: Order }) {
 
 function Advance({ busy, run }: PanelProps) {
   const { t, errorText } = useT();
-  const { data: settings, error } = useSWR<SellerSettings>("/api/seller/settings", get);
+  const { data: settings, error } = useSWR<SellerSettings>(
+    "/api/seller/settings",
+    get,
+  );
   const [paymentId, setPaymentId] = useState("");
   const message = settings
-    ? t("order.advanceMessage", { shop: settings.shop_name, amount: Math.round(settings.advance_amount) })
+    ? t("order.advanceMessage", {
+        shop: settings.shop_name,
+        amount: Math.round(settings.advance_amount),
+      })
     : "";
 
   async function copy() {
@@ -216,7 +362,11 @@ function Advance({ busy, run }: PanelProps) {
           value={paymentId}
           onChange={(e) => setPaymentId(e.target.value)}
         />
-        <Button type="submit" className="h-11 text-base" disabled={busy || !paymentId.trim()}>
+        <Button
+          type="submit"
+          className="h-11 text-base"
+          disabled={busy || !paymentId.trim()}
+        >
           {t("order.savePayment")}
         </Button>
       </form>

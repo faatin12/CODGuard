@@ -1,5 +1,6 @@
 "use client";
 
+import { applyCancelled } from "@/lib/mock-cancel";
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -57,11 +58,11 @@ function Orders() {
           value={filter}
           onValueChange={(value) => setParams({ review: value === "review" ? "1" : "" })}
         >
-          <TabsList className="h-11!">
-            <TabsTrigger value="all" className="px-3">
+          <TabsList className="h-11! p-0">
+            <TabsTrigger value="all" className="h-full! px-3">
               {t("orders.all")}
             </TabsTrigger>
-            <TabsTrigger value="review" className="px-3">
+            <TabsTrigger value="review" className="h-full! px-3">
               {t("orders.review")}
             </TabsTrigger>
           </TabsList>
@@ -111,7 +112,7 @@ function Orders() {
       )}
       {data && data.count > 0 && (
         <ul className="divide-y overflow-hidden rounded-lg border">
-          {data.results.map((order) => (
+          {data.results.map(applyCancelled).map((order) => (
             <OrderRow key={order.id} order={order} />
           ))}
         </ul>

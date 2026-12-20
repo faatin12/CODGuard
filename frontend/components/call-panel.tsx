@@ -6,10 +6,11 @@ import { toast } from "sonner";
 import useSWR from "swr";
 import { Button } from "@/components/ui/button";
 import { get, send } from "@/lib/api";
+import { countCall } from "@/lib/mock-calls";
 import { useT } from "@/lib/i18n";
 import type { Me, Order } from "@/lib/types";
 
-type Phase = "idle" | "connecting" | "talking" | "waiting";
+type Phase = "idle" | "connecting" | "talking" | "waiting" | "late";
 
 /** Starts a Retell call and, once it ends, waits for the result that arrives through the webhook. */
 export function CallPanel({ order, onChange }: { order: Order; onChange: (order: Order) => void }) {
@@ -39,12 +40,12 @@ export function CallPanel({ order, onChange }: { order: Order; onChange: (order:
         onChange(latest);
         if (latest.latest_call?.outcome || tries >= 15) {
           clearInterval(timer.current);
-          setPhase("idle");
+          setPhase(latest.latest_call?.outcome ? "idle" : "late");
         }
       } catch {
         if (tries >= 15) {
           clearInterval(timer.current);
-          setPhase("idle");
+          setPhase("late");
         }
       }
     }, 2000);
@@ -54,6 +55,7 @@ export function CallPanel({ order, onChange }: { order: Order; onChange: (order:
     setPhase("connecting");
     try {
       const { access_token } = await send<{ access_token: string }>(`/api/orders/${order.id}/calls`, { mode });
+      countCall(order.id);
       if (mode === "phone") return waitForOutcome();
       const web = new RetellWebClient();
       client.current = web;
@@ -77,7 +79,7 @@ export function CallPanel({ order, onChange }: { order: Order; onChange: (order:
     }
   }
 
-  const busy = phase !== "idle";
+  
   return (
     <section className="flex flex-col gap-3 rounded-lg border p-4">
       <h2 className="text-lg font-semibold">{t("call.title")}</h2>
@@ -93,12 +95,23 @@ export function CallPanel({ order, onChange }: { order: Order; onChange: (order:
           )}
         </div>
       )}
-      {busy && (
+      {(phase === "connecting" || phase === "talking" || phase === "waiting") && (
         <p role="status">
           {phase === "connecting" && t("call.connecting")}
           {phase === "talking" && (speaker === "agent" ? t("call.agentTalking") : t("call.talking"))}
           {phase === "waiting" && t("call.waiting")}
         </p>
+      )}
+      {phase === "late" && (
+        <div className="flex flex-col gap-2">
+          <p role="alert">{t("call.late")}</p>
+          <Button className="h-11" onClick={waitForOutcome}>
+            {t("call.checkAgain")}
+          </Button>
+          <Button variant="outline" className="h-11" onClick={() => setPhase("idle")}>
+            {t("call.manual")}
+          </Button>
+        </div>
       )}
       {phase === "talking" && (
         <Button variant="outline" className="h-11" onClick={() => client.current?.stopCall()}>
