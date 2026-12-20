@@ -7,13 +7,14 @@ import logging
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.db import IntegrityError, transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.utils.dateparse import parse_date
 from django.views.decorators.csrf import csrf_exempt, csrf_protect, ensure_csrf_cookie
 from rest_framework import status
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied, Throttled
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -99,6 +100,41 @@ class LoginView(APIView):
             return _error("invalid_credentials", status.HTTP_400_BAD_REQUEST)
         login(request, user)
         return Response(_user_payload(user))
+
+
+@method_decorator(csrf_protect, name="post")
+class RegisterView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "register"  # 5/hour per client IP
+    # shortcut: the default cache is per-process LocMemCache, so the limit is per worker; configure a shared cache to make it global.
+
+    def handle_exception(self, exc):
+        if isinstance(exc, Throttled):
+            resp = _error("too_many_attempts", status.HTTP_429_TOO_MANY_REQUESTS)
+            if exc.wait:
+                resp["Retry-After"] = str(int(exc.wait))
+            return resp
+        return super().handle_exception(exc)
+
+    def post(self, request):
+        if not settings.REGISTRATION_ENABLED:
+            raise NotFound
+        data = s.RegisterSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        d = data.validated_data
+        email = d["email"].strip()
+        User = get_user_model()
+        if User.objects.filter(email__iexact=email).exists() or User.objects.filter(username__iexact=email).exists():
+            return _error("email_taken", status.HTTP_400_BAD_REQUEST)
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(username=email.lower(), email=email, password=d["password"])
+                Seller.objects.create(user=user, shop_name=d["shop_name"])
+        except IntegrityError:  # lost a race with another signup of the same email
+            return _error("email_taken", status.HTTP_400_BAD_REQUEST)
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        return Response(_user_payload(user), status=status.HTTP_201_CREATED)
 
 
 @method_decorator(csrf_protect, name="post")

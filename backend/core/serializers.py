@@ -1,3 +1,6 @@
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Count, OuterRef, Prefetch, Subquery
 from django.db.models.functions import Coalesce
 from rest_framework import serializers
@@ -109,6 +112,20 @@ class SellerSettingsSerializer(serializers.ModelSerializer):
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField()
+
+
+class RegisterSerializer(serializers.Serializer):
+    shop_name = serializers.CharField(max_length=120)  # CharField trims and rejects blank
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs):
+        user = get_user_model()(username=attrs["email"].lower(), email=attrs["email"])
+        try:
+            validate_password(attrs["password"], user)
+        except DjangoValidationError as e:
+            raise serializers.ValidationError({"password": list(e.messages)})
+        return attrs
 
 
 class ExtractSerializer(serializers.Serializer):

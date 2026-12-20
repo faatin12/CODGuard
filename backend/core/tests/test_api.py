@@ -2,6 +2,7 @@ import io
 import json
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
@@ -25,6 +26,7 @@ ORDER = {"name": "Rakib", "phone": "01712345678", "address": "House 12, Road 5, 
 @override_settings(OPENROUTER_API_KEY="", DEMO_MODE=True)
 class ApiTestCase(TestCase):
     def setUp(self):
+        cache.clear()  # throttle counters live in the cache
         self.seller = make_seller("a@example.com")
         self.client = APIClient()
         self.client.force_authenticate(self.seller.user)
@@ -49,6 +51,47 @@ class AuthTests(ApiTestCase):
         self.assertEqual(resp.json()["seller"]["shop_name"], "Shop a@example.com")
         me = client.get("/api/auth/me").json()
         self.assertTrue(me["demo_mode"])
+
+    def register(self, **over):
+        body = {"shop_name": "  New Shop ", "email": "New@Example.com", "password": "s0me-Strong-pw!", **over}
+        return APIClient().post("/api/auth/register", body, format="json")
+
+    def test_register_creates_seller_and_logs_in(self):
+        client = APIClient(enforce_csrf_checks=True)
+        client.get("/api/auth/csrf")
+        resp = client.post("/api/auth/register",
+                           {"shop_name": " New Shop ", "email": "New@Example.com", "password": "s0me-Strong-pw!"},
+                           format="json", HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value)
+        self.assertEqual(resp.status_code, 201, resp.content)
+        self.assertEqual(resp.json()["seller"]["shop_name"], "New Shop")
+        user = get_user_model().objects.get(username="new@example.com")
+        self.assertTrue(user.check_password("s0me-Strong-pw!"))
+        self.assertEqual(user.seller.shop_name, "New Shop")
+        self.assertEqual(client.get("/api/auth/me").json()["user"]["email"], "New@example.com")
+
+    def test_register_duplicate_email_any_case(self):
+        self.assertEqual(self.register().status_code, 201)
+        resp = self.register(email="NEW@example.com")
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json(), {"error": "email_taken"})
+
+    def test_register_validation(self):
+        self.assertIn("password", self.register(password="12345678").json())
+        self.assertIn("shop_name", self.register(shop_name="   ").json())
+        resp = APIClient().post("/api/auth/register", {"email": "x@example.com", "password": "s0me-Strong-pw!"}, format="json")
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("shop_name", resp.json())
+
+    def test_register_is_rate_limited(self):
+        for i in range(5):
+            self.register(email=f"u{i}@example.com")
+        resp = self.register(email="u6@example.com")
+        self.assertEqual(resp.status_code, 429)
+        self.assertEqual(resp.json(), {"error": "too_many_attempts"})
+
+    @override_settings(REGISTRATION_ENABLED=False)
+    def test_register_disabled(self):
+        self.assertEqual(self.register().status_code, 404)
 
     def test_bad_password(self):
         resp = APIClient().post("/api/auth/login", {"email": "a@example.com", "password": "nope"}, format="json")

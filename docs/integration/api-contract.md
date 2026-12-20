@@ -10,6 +10,7 @@ All endpoints are under `/api/`, **without a trailing slash**. JSON. Session aut
 |---|---|---|---|
 | GET | `auth/csrf` | — | sets the csrftoken cookie |
 | POST | `auth/login` | `{email, password}` | `{user, seller}`. Wrong → `400 {"error": "invalid_credentials"}`; too many tries → `429 {"error": "too_many_attempts"}` |
+| POST | `auth/register` | `{shop_name, email, password}` | `201 {user, seller}` and the seller is logged in. `shop_name` 1-120 chars (trimmed), valid email, password must pass Django's validators. Field errors → `400 {field: [messages]}`; email already used (any case) → `400 {"error": "email_taken"}`; more than 5 per hour per IP → `429 {"error": "too_many_attempts"}`. 404 when `REGISTRATION_ENABLED=0` |
 | POST | `auth/demo` | — | `{user, seller}` for the demo account, no password. 404 unless `DEMO_MODE=1` |
 | POST | `auth/logout` | — | 204 |
 | GET | `auth/me` | — | `{user, seller, demo_mode, phone_calls_enabled}` |

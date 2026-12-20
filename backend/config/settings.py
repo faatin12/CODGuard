@@ -114,11 +114,15 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
-    "DEFAULT_THROTTLE_RATES": {"store_webhook": "60/min"},
+    "DEFAULT_THROTTLE_RATES": {"store_webhook": "60/min", "register": "5/hour"},
+    # Proxies in front of Django (1 behind Caddy), so DRF throttles by the real client IP.
+    "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
 }
 
 # --- CODGuard ---
 DEMO_MODE = env_bool("DEMO_MODE", False)
+# Seller self-signup (POST /api/auth/register). Set 0 to answer 404.
+REGISTRATION_ENABLED = env_bool("REGISTRATION_ENABLED", True)
 # The easy default is for local work only. In production, without DEMO_PASSWORD, the demo account
 # has no password at all and opens only through the demo button.
 DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD") or ("12345678" if DEBUG else None)
