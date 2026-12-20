@@ -1,6 +1,6 @@
 "use client";
 
-import { applyCancelled } from "@/lib/mock-cancel";
+import { applyLocalStatus } from "@/lib/mock-status";
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -112,7 +112,7 @@ function Orders() {
       )}
       {data && data.count > 0 && (
         <ul className="divide-y overflow-hidden rounded-lg border">
-          {data.results.map(applyCancelled).map((order) => (
+          {data.results.map(applyLocalStatus).map((order) => (
             <OrderRow key={order.id} order={order} />
           ))}
         </ul>

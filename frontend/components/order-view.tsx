@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { get } from "@/lib/api";
-import { applyCancelled } from "@/lib/mock-cancel";
+import { applyLocalStatus } from "@/lib/mock-status";
 import { dateTime, taka } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import type { Assessment, Order } from "@/lib/types";
@@ -37,7 +37,7 @@ export function OrderView() {
     refreshInterval: (latest) => (latest?.status === "calling" ? 3000 : 0),
   });
 
-  const order = raw && applyCancelled(raw);
+  const order = raw && applyLocalStatus(raw);
 
   function changed(next: Order) {
     mutate(next, { revalidate: false });

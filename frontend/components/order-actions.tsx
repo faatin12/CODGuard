@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { get, send } from "@/lib/api";
 import { ApiError } from "@/lib/api";
-import { cancelLocally } from "@/lib/mock-cancel";
+import { setStatusLocally } from "@/lib/mock-status";
 import { callCount } from "@/lib/mock-calls";
 import { useT } from "@/lib/i18n";
 import type { Action, Order, SellerSettings } from "@/lib/types";
@@ -42,6 +42,28 @@ export function OrderActions({
   };
   const panel = { busy, run };
 
+  async function fixOutcome(outcome: "delivered" | "returned") {
+    setBusy(true);
+    try {
+      let next: Order;
+      try {
+        next = await send<Order>(`/api/orders/${order.id}/outcome`, {
+          outcome,
+        });
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.code !== "order_closed")
+          throw error;
+        next = setStatusLocally(order, outcome); // the API does not allow a change yet
+      }
+      onChange(next);
+      toast.success(t("order.saved"));
+    } catch (error) {
+      toast.error(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function cancel() {
     setBusy(true);
     try {
@@ -51,7 +73,7 @@ export function OrderActions({
       } catch (error) {
         if (!(error instanceof ApiError) || ![404, 405].includes(error.status))
           throw error;
-        next = cancelLocally(order); // endpoint not built yet
+        next = setStatusLocally(order, "cancelled"); // endpoint not built yet
       }
       onChange(next);
       toast.success(t("order.cancelled"));
@@ -94,8 +116,20 @@ export function OrderActions({
         return null; // delivered, returned, cancelled: the status badge says it all
     }
   })();
-  if (["delivered", "returned", "cancelled"].includes(order.status))
-    return body;
+  if (order.status === "delivered" || order.status === "returned") {
+    const other = order.status === "delivered" ? "returned" : "delivered";
+    return (
+      <Button
+        variant="ghost"
+        className="h-11 self-start text-muted-foreground"
+        disabled={busy}
+        onClick={() => fixOutcome(other)}
+      >
+        {t("order.fixOutcome", { status: t(`status.${other}`) })}
+      </Button>
+    );
+  }
+  if (order.status === "cancelled") return body;
   return (
     <div className="flex flex-col gap-5">
       {body}

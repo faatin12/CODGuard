@@ -213,5 +213,6 @@
   "dup.text": "Order #{id} for the same buyer is still open ({status}). You can still add this one.",
   "dup.open": "Open order",
   "offline.banner": "You are offline. Changes cannot be saved until the connection is back.",
-  "order.triedCount": "Tried {n} time(s)."
+  "order.triedCount": "Tried {n} time(s).",
+  "order.fixOutcome": "Tapped the wrong one? Change to {status}"
 }
