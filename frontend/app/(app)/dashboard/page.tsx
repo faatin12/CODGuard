@@ -2,19 +2,34 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import {
+  ArrowRightIcon,
+  PackageIcon,
+  PiggyBankIcon,
+  RotateCcwIcon,
+  Undo2Icon,
+} from "lucide-react";
 import { toast } from "sonner";
 import useSWR, { useSWRConfig } from "swr";
 import { LoadError } from "@/components/load-error";
+import { PageHeader } from "@/components/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { get, send } from "@/lib/api";
 import { percent, taka } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import type { Action, Me, Summary } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 const ACTIONS: Action[] = ["ship", "call", "advance"];
+const ACTION_COLOR: Record<Action, string> = {
+  ship: "bg-chart-1",
+  call: "bg-chart-2",
+  advance: "bg-chart-3",
+};
 
 export default function DashboardPage() {
   const { t, errorText } = useT();
@@ -44,89 +59,111 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{t("dash.title")}</h1>
-        {me?.demo_mode && (
-          <div className="flex items-center gap-2">
-            <span className="rounded-md bg-muted px-2 py-1 text-sm">{t("dash.sample")}</span>
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            {t("dash.title")}
+            {me?.demo_mode && <Badge variant="secondary">{t("dash.sample")}</Badge>}
+          </span>
+        }
+        description={t("dash.subtitle")}
+        actions={
+          me?.demo_mode && (
             <Button variant="outline" className="h-11" onClick={() => setConfirming(true)}>
               {t("dash.simulate")}
             </Button>
-          </div>
-        )}
-      </div>
+          )
+        }
+      />
 
       {error && !data && <LoadError error={error} onRetry={() => mutate()} />}
-      {!data && !error && <Skeleton className="h-64" />}
+      {!data && !error && <DashSkeleton />}
 
       {data && (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Stat label={t("dash.orders")} value={String(data.orders)} />
-            <Stat label={t("dash.returns")} value={String(data.returned)} />
-            <Stat label={t("dash.rate")} value={percent(data.return_rate)} />
-            <Stat label={t("dash.saved")} value={taka(data.est_saved)} />
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <Stat icon={PackageIcon} label={t("dash.orders")} value={String(data.orders)} sub={t("dash.delivered", { n: data.delivered })} />
+            <Stat icon={Undo2Icon} label={t("dash.returns")} value={String(data.returned)} />
+            <Stat icon={RotateCcwIcon} label={t("dash.rate")} value={percent(data.return_rate)} />
+            <Stat
+              icon={PiggyBankIcon}
+              label={t("dash.saved")}
+              value={taka(data.est_saved)}
+              sub={t(data.est_saved_method === "control" ? "dash.savedControl" : "dash.savedExpected")}
+            />
           </div>
-          <p className="-mt-3 text-sm text-muted-foreground">
-            {t(data.est_saved_method === "control" ? "dash.savedControl" : "dash.savedExpected")}
-          </p>
 
           {review && review.count > 0 && (
-            <Link href="/orders?review=1" className="rounded-lg border p-4 font-medium hover:bg-muted/60">
-              {t("dash.review")}: {review.count} →
+            <Link
+              href="/orders?review=1"
+              className="flex min-h-12 items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3 font-medium transition-colors hover:bg-muted/50"
+            >
+              <span>
+                {t("dash.review")}: <span className="num font-semibold">{review.count}</span>
+              </span>
+              <ArrowRightIcon aria-hidden className="size-4" />
             </Link>
           )}
 
-          <div className="grid gap-6 md:grid-cols-2">
-            <section className="flex flex-col gap-3">
-              <h2 className="text-lg font-semibold">{t("dash.compare")}</h2>
-              <Bar label={t("dash.withGuard")} value={data.return_rate} text={percent(data.return_rate)} max={1} />
-              {data.control_return_rate === null ? (
-                <p className="text-muted-foreground">{t("dash.noControl")}</p>
-              ) : (
-                <Bar
-                  label={t("dash.control")}
-                  value={data.control_return_rate}
-                  text={percent(data.control_return_rate)}
-                  max={1}
-                />
-              )}
-            </section>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">{t("dash.compare")}</CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 gap-3">
+                <Compare label={t("dash.withGuard")} value={data.return_rate} tone="good" />
+                {data.control_return_rate === null ? (
+                  <p className="grid place-items-center rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">{t("dash.noControl")}</p>
+                ) : (
+                  <Compare label={t("dash.control")} value={data.control_return_rate} tone="neutral" />
+                )}
+              </CardContent>
+            </Card>
 
-            <section className="flex flex-col gap-3">
-              <h2 className="text-lg font-semibold">{t("dash.actions")}</h2>
-              {ACTIONS.map((a) => (
-                <Bar key={a} label={t(`option.${a}`)} value={data.actions[a]} text={String(data.actions[a])} max={maxAction} />
-              ))}
-              <p className="text-sm text-muted-foreground">{t("dash.overrides", { n: data.overrides })}</p>
-            </section>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">{t("dash.actions")}</CardTitle>
+                <CardDescription>{t("dash.overrides", { n: data.overrides })}</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                {ACTIONS.map((a) => (
+                  <Bar key={a} label={t(`option.${a}`)} value={data.actions[a]} max={maxAction} color={ACTION_COLOR[a]} />
+                ))}
+              </CardContent>
+            </Card>
           </div>
 
           {data.advance_by_district.length > 0 && (
-            <section className="flex flex-col gap-2">
-              <h2 className="text-lg font-semibold">{t("dash.districts")}</h2>
-              <ul className="divide-y rounded-lg border">
-                {data.advance_by_district.map((d) => (
-                  <li key={d.district} className="flex justify-between px-4 py-2">
-                    <span>{d.district}</span>
-                    <span className="tabular-nums">{t("dash.districtRow", { asked: d.asked, total: d.total })}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">{t("dash.districts")}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="divide-y">
+                  {data.advance_by_district.map((d) => (
+                    <li key={d.district} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                      <span>{d.district}</span>
+                      <span className="num text-sm text-muted-foreground">{t("dash.districtRow", { asked: d.asked, total: d.total })}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
           )}
         </>
       )}
 
-      <Dialog open={confirming} onOpenChange={setConfirming}>
+      <Dialog open={confirming} onOpenChange={(o) => !busy && setConfirming(o)}>
         <DialogContent>
-          <DialogTitle>{t("dash.simulate")}</DialogTitle>
-          <DialogDescription>{t("dash.simulateAsk")}</DialogDescription>
+          <DialogHeader>
+            <DialogTitle>{t("dash.simulate")}</DialogTitle>
+            <DialogDescription>{t("dash.simulateAsk")}</DialogDescription>
+          </DialogHeader>
           <DialogFooter>
-            <Button variant="ghost" className="h-11" onClick={() => setConfirming(false)}>
+            <Button variant="ghost" className="h-11" disabled={busy} onClick={() => setConfirming(false)}>
               {t("common.cancel")}
             </Button>
-            <Button className="h-11" disabled={busy} onClick={simulate}>
+            <Button className="h-11" loading={busy} onClick={simulate}>
               {t("dash.simulate")}
             </Button>
           </DialogFooter>
@@ -136,25 +173,68 @@ export default function DashboardPage() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function DashSkeleton() {
+  const { t } = useT();
+  return (
+    <div className="flex flex-col gap-4" role="status" aria-label={t("common.loading")}>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-32 rounded-lg" />
+        ))}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Skeleton className="h-60 rounded-lg" />
+        <Skeleton className="h-60 rounded-lg" />
+      </div>
+    </div>
+  );
+}
+
+function Stat({
+  icon: Icon,
+  label,
+  value,
+  sub,
+}: {
+  icon: typeof PackageIcon;
+  label: string;
+  value: string;
+  sub?: string;
+}) {
   return (
     <Card>
-      <CardContent className="flex flex-col gap-1">
-        <span className="text-sm text-muted-foreground">{label}</span>
-        <span className="text-2xl font-bold tabular-nums">{value}</span>
+      <CardContent className="flex flex-col gap-3">
+        <span className="flex items-center justify-between gap-2">
+          <span className="text-sm text-muted-foreground">{label}</span>
+          <Icon aria-hidden className="size-4 text-muted-foreground" />
+        </span>
+        <span className="num text-2xl font-semibold">{value}</span>
+        {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
       </CardContent>
     </Card>
   );
 }
 
-function Bar({ label, value, text, max }: { label: string; value: number; text: string; max: number }) {
+function Compare({ label, value, tone }: { label: string; value: number; tone: "good" | "neutral" }) {
   return (
-    <div className="grid grid-cols-[7rem_1fr_3rem] items-center gap-3">
-      <span className="truncate text-sm">{label}</span>
-      <span className="h-4 rounded bg-muted">
-        <span className="block h-full rounded bg-primary" style={{ width: `${(value / max) * 100}%` }} />
+    <div className={cn("flex flex-col gap-3 rounded-lg p-4", tone === "good" ? "border border-primary/40" : "border")}>
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className={cn("num text-2xl font-semibold", tone === "good" && "text-primary")}>{percent(value)}</span>
+      <span className="h-2 overflow-hidden rounded-full bg-background/70">
+        <span className={cn("block h-full rounded-full", tone === "good" ? "bg-primary" : "bg-muted-foreground/50")} style={{ width: `${Math.min(100, value * 100)}%` }} />
       </span>
-      <span className="text-right tabular-nums">{text}</span>
+    </div>
+  );
+}
+
+function Bar({ label, value, max, color }: { label: string; value: number; max: number; color: string }) {
+  return (
+    <div className="grid grid-cols-[5.5rem_1fr_2.5rem] items-center gap-3">
+      <span className="truncate text-sm">{label}</span>
+      <span className="h-3 overflow-hidden rounded-full bg-muted">
+        <span className={cn("block h-full rounded-full transition-[width] duration-700 motion-reduce:transition-none", color)} style={{ width: `${(value / max) * 100}%` }} />
+      </span>
+      <span className="num text-right font-semibold">{value}</span>
     </div>
   );
 }

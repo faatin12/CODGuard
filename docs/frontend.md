@@ -14,6 +14,10 @@ Duplicate-phone warning is a mockup: `DuplicateWarning` in `order-form.tsx` matc
 Not built: everything in ux-flows.md section 8.2 that needs a backend change.
 Decisions: the dashboard uses plain HTML bars, like the EV chart, instead of Recharts. `CallPanel` sits outside the status-keyed `OrderActions` so the status change to `calling` does not unmount a live call. The CSV upload uses `fetch` with `FormData` directly because `send` is JSON-only.
 
+### Redesign (20 Dec)
+
+Visual and UX rebuild; behavior and API calls are unchanged. See "Design system" below. Highlights: shadcn `Sidebar` shell (`components/app-sidebar.tsx`, `app-topbar.tsx`) replaces `AppNav`/`AppHeader`; `/orders` is a full-width table (cards on phones) and `/orders/[id]` is its own page; the call flow, advance steps, override note and outcome/cancel confirmations are modals; `Button` has a `loading` prop; pages show skeletons shaped like their content and `Empty` states; `/signup` added (calls `POST /api/auth/register`, see integration/api-contract.md).
+
 ### Run it locally
 
 1. Start the backend first ([backend/README.md](backend/README.md)).
@@ -49,6 +53,16 @@ Do not add a global state library. Server state lives in SWR; the language choic
 6. `/settings`, CSV tab.
 7. Polish: mobile layout, empty states, Bangla copy review with Lane D.
 
+## Design system
+
+- **Colors** come from `public/logo.png`: emerald (about `#14B37D`) and ink navy (about `#0B1220`). The emerald is the one accent: primary buttons, focus ring, active states; it is a little darker than the logo green in light theme so white button text passes contrast. Other colors are reserved for meaning (risk, status, success/warning/info tokens, chart colors 1-5).
+- **Backgrounds and surfaces** follow Linear, Vercel and Stripe: a flat neutral canvas (near-white light, near-black dark, almost no hue), white cards in light and one step lighter in dark, separated by a 1px border, with no card shadows. Only popovers, dropdowns and dialogs are elevated. Radius is 0.5rem. The brand-navy sidebar stays (flat, no glow); its icon chips are flat tinted colors per item. **Why:** the user rejected gradients, glows, blobs and hover-lift as "AI-looking"; the rule is no decoration: no gradients, blur, glow shadows, fake metrics, pulsing or ping animations (one pulse remains: the "Calling" status dot), no page enter animations, and badges only for status and risk.
+- **Auth screens**: split layout on large screens: flat navy panel with logo, one headline and three plain value points; form on the plain canvas. Chosen over a centered-only form because it keeps the brand moment without fake data.
+- **Fonts**: Plus Jakarta Sans for Latin (modern, readable at small sizes), Hind Siliguri as the Bangla fallback in the same stack because Jakarta has no Bengali glyphs, Geist Mono with `tabular-nums` (class `.num`) for amounts, IDs and phones so digits line up.
+- **Shell**: shadcn `Sidebar` (`collapsible="icon"`, sheet on phones) with colored icon chips per item, a breadcrumb top bar, language and theme toggles (next-themes, class strategy, default light). Review queue is `/orders?review=1`.
+- **States**: every async button uses `loading`; loading pages use skeletons; empty and error states use `Empty`; only dialog and sheet animations from shadcn remain, off under `motion-reduce`.
+- **Decision: the orders list/detail split view was removed.** The user found one view with list and detail side by side cramped. `/orders` is now a full-width table and `/orders/[id]` a full page (hero card, recommendation + EV chart, sticky action panel, tabs for details/history/call). This replaces ux-flows.md 1.4.
+
 ## Language (Bangla / English)
 
 - Use `messages/bn.json` and `messages/en.json`, a `useT()` hook, and a toggle in the header. No i18n library.
@@ -61,9 +75,10 @@ Do not add a global state library. Server state lives in SWR; the language choic
 
 | Route | Purpose | Key parts |
 |---|---|---|
+| `/signup` | Create a seller account | Shop name, email, password (show/hide, strength hint), confirm password. Calls `POST /api/auth/register`, then goes to `/orders/new`. `email_taken` shows on the email field; other 400 errors show on their fields; 404 means sign-up is closed. |
 | `/login` | Session login | Email and password. A "Use demo account" button logs in through `auth/demo`, so no password is in the browser code (only when the `NEXT_PUBLIC_DEMO` env var is set). |
 | `/orders/new` | Create an order | 3 tabs: **Paste chat** (textarea → "Extract" → editable fields), **Form**, **CSV upload**. Paste tab has "Sample A / B / C" buttons that fill the demo chats (copy the exact text from `backend/core/demo.py`; the demo history and control-group exemption depend on those phones). Submit → redirect to the order page. |
-| `/orders/[id]` | The core screen | Risk badge (low/medium/high plus %), **recommended action card** with 3 Bangla reasons, EV bar chart for the 3 options, an "uncertain, your call" banner, action buttons: Ship / Call / Ask advance, an override note field. Below: call panel, advance panel, outcome buttons (Delivered / Returned), event timeline. |
+| `/orders/[id]` | The core screen | Risk badge (low/medium/high plus %), **recommended action card** with 3 Bangla reasons, EV bar chart for the 3 options, an "uncertain, your call" banner, action buttons: Ship / Call / Ask advance in a sticky side panel. The AI call (with a Dialing / In call / Analyzing / Done stepper), the advance steps, the override note and the Delivered / Returned / Cancel confirmations open as modals. Tabs below hold details, history and the call summary. |
 | `/orders` | List | Filters for status and recommended action. A **Review** tab shows uncertain orders and orders waiting on a call or advance. Phones shown masked. |
 | `/dashboard` | Savings report | Cards: orders, returns, return rate, ৳ saved (estimate). Bar chart of actions taken. Control vs CODGuard return rate. Label: "Sample data" when in demo mode. A "Simulate outcomes" button (demo mode only). |
 | `/settings` | Seller settings | Costs (C, k, d, default margin), the 4 probability defaults with "learned: x% (n orders)" next to each, the uncertain band, the store webhook URL with a copy button. |

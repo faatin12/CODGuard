@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
+import { ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
 import useSWR from "swr";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -111,9 +112,9 @@ export function OrderForm({ initial, draftKey, rawText, onCreated }: Props) {
       <div className="flex min-w-0 flex-col gap-1.5">
         <Label htmlFor={shared.id}>{t(`field.${name}`)}</Label>
         {name === "address" ? (
-          <Textarea {...shared} maxLength={500} />
+          <Textarea {...shared} maxLength={500} className="min-h-24" />
         ) : (
-          <Input {...shared} {...props} className="h-11" />
+          <Input {...shared} {...props} className={`h-11 ${name === "phone" || name === "price" || name === "quantity" || name === "profit" ? "num" : ""}`} />
         )}
         {note && (
           <p
@@ -155,8 +156,9 @@ export function OrderForm({ initial, draftKey, rawText, onCreated }: Props) {
         {field("price", { ...NUMBER, min: 1, required: true })}
         {field("profit", NUMBER, t("field.profitHint"))}
       </div>
-      <Button type="submit" className="h-11 text-base" disabled={busy}>
-        {busy ? t("common.loading") : t("new.submit")}
+      <Button type="submit" className="h-11 gap-2 text-base" loading={busy}>
+        {!busy && <ShieldCheckIcon aria-hidden />}
+        {t("new.submit")}
       </Button>
     </form>
   );
@@ -182,9 +184,10 @@ function DuplicateWarning({ phone, name }: { phone: string; name: string }) {
   );
   if (!same) return null;
   return (
-    <Alert className="border-amber-300 bg-amber-50 text-amber-950">
+    <Alert className="border-warning/50 bg-warning/15 text-foreground">
+      <TriangleAlertIcon aria-hidden />
       <AlertTitle>{t("dup.title")}</AlertTitle>
-      <AlertDescription className="text-amber-950">
+      <AlertDescription className="text-foreground/80">
         {t("dup.text", { id: same.id, status: t(`status.${same.status}`) })}{" "}
         <Link href={`/orders/${same.id}`} className="font-medium underline">
           {t("dup.open")}

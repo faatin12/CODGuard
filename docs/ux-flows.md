@@ -74,7 +74,7 @@ any 401      ──► /login?next=<current path>
 
 Filters live in the query string (`/orders?status=shipped&recommended=call&review=1`) so back/forward and a shared link restore them. **Why:** the API already takes these exact params.
 
-### 1.4 Desktop split view (decision)
+### 1.4 Desktop split view (decision, REMOVED 20 Dec: see frontend.md "Design system")
 
 At ≥ 1024px `/orders` and `/orders/[id]` share one layout: list on the left (`w-[380px]`), detail on the right. On a phone they are two full-screen pages.
 

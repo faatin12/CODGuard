@@ -6,7 +6,14 @@ import {
   ArrowDownIcon,
   ArrowLeftIcon,
   ArrowUpIcon,
+  BanknoteIcon,
+  CircleDotIcon,
+  ClockIcon,
+  MapPinIcon,
+  PackageIcon,
+  PhoneIcon,
   ScaleIcon,
+  UserRoundIcon,
 } from "lucide-react";
 import useSWR, { useSWRConfig } from "swr";
 import { CallPanel } from "@/components/call-panel";
@@ -14,14 +21,17 @@ import { EvChart } from "@/components/ev-chart";
 import { LoadError } from "@/components/load-error";
 import { OrderActions } from "@/components/order-actions";
 import { RiskBadge } from "@/components/risk-badge";
+import { RiskGauge } from "@/components/risk-gauge";
+import { StatusBadge } from "@/components/status-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { get } from "@/lib/api";
-import { applyLocalStatus } from "@/lib/mock-status";
 import { dateTime, taka } from "@/lib/format";
 import { useT } from "@/lib/i18n";
+import { applyLocalStatus } from "@/lib/mock-status";
 import type { Assessment, Order } from "@/lib/types";
 
 export function OrderView() {
@@ -41,75 +51,138 @@ export function OrderView() {
 
   function changed(next: Order) {
     mutate(next, { revalidate: false });
-    mutateAll(
-      (key) => typeof key === "string" && key.startsWith("/api/orders?"),
-    );
+    mutateAll((key) => typeof key === "string" && key.startsWith("/api/orders?"));
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col items-start">
-        <Link
-          href="/orders"
-          className="flex h-11 items-center gap-1.5 text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeftIcon aria-hidden className="size-4" />
-          {t("order.back")}
-        </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold">
-            {t("order.number", { id })}
-          </h1>
-          {order && (
-            <Badge variant="outline" className="h-6">
-              {t(`status.${order.status}`)}
-            </Badge>
-          )}
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <Link href="/orders" className="-mb-2 flex h-11 w-fit items-center gap-1.5 text-muted-foreground hover:text-foreground">
+        <ArrowLeftIcon aria-hidden className="size-4" />
+        {t("order.back")}
+      </Link>
 
       {error && !order && <LoadError error={error} onRetry={() => mutate()} />}
-      {!order && !error && <Skeleton className="h-96" />}
+      {!order && !error && <DetailSkeleton />}
       {order && (
-        <div className="grid items-start gap-6 md:grid-cols-[3fr_2fr] md:gap-8">
-          <div className="flex min-w-0 flex-col gap-6">
-            {order.assessment ? (
-              <Recommendation
-                assessment={order.assessment}
-                open={order.status === "assessed"}
-              />
-            ) : (
-              <ControlNote />
-            )}
-            {((order.status === "assessed" &&
-              order.assessment?.final_action === "call") ||
-              order.status === "calling") && (
-              <CallPanel order={order} onChange={changed} />
-            )}
-            {/* Keyed by status, so half-filled inputs do not carry over to the next step. */}
-            <OrderActions
-              key={`${order.id}-${order.status}`}
-              order={order}
-              onChange={changed}
-            />
+        <>
+          <Hero order={order} />
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="flex min-w-0 flex-col gap-6">
+              {order.assessment ? (
+                <>
+                  <Recommendation assessment={order.assessment} open={order.status === "assessed"} />
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">{t("order.earnings")}</CardTitle>
+                      <CardDescription>{t("order.earningsHint")}</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <EvChart ev={order.assessment.ev} recommended={order.assessment.recommended} />
+                    </CardContent>
+                  </Card>
+                </>
+              ) : (
+                <ControlNote />
+              )}
+
+              <Tabs defaultValue="details">
+                <TabsList className="h-11! p-1">
+                  <TabsTrigger value="details" className="h-full! px-4">
+                    {t("order.details")}
+                  </TabsTrigger>
+                  <TabsTrigger value="timeline" className="h-full! px-4">
+                    {t("timeline.title")}
+                  </TabsTrigger>
+                  <TabsTrigger value="call" className="h-full! px-4">
+                    {t("call.tab")}
+                  </TabsTrigger>
+                </TabsList>
+                <Card className="mt-2">
+                  <CardContent>
+                    <TabsContent value="details">
+                      <Details order={order} />
+                    </TabsContent>
+                    <TabsContent value="timeline">
+                      <Timeline order={order} />
+                    </TabsContent>
+                    <TabsContent value="call">
+                      <CallSummary order={order} />
+                    </TabsContent>
+                  </CardContent>
+                </Card>
+              </Tabs>
+            </div>
+
+            <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
+              {((order.status === "assessed" && order.assessment?.final_action === "call") || order.status === "calling") && (
+                <CallPanel order={order} onChange={changed} />
+              )}
+              {/* Keyed by status, so half-filled inputs do not carry over to the next step. */}
+              <OrderActions key={`${order.id}-${order.status}`} order={order} onChange={changed} />
+            </aside>
           </div>
-          <div className="flex flex-col gap-6">
-            <Details order={order} />
-            <Timeline order={order} />
-          </div>
-        </div>
+        </>
       )}
     </div>
   );
 }
 
-function Recommendation({
-  assessment: a,
-  open,
-}: {
-  assessment: Assessment;
-  open: boolean;
-}) {
+function DetailSkeleton() {
+  const { t } = useT();
+  return (
+    <div className="flex flex-col gap-6" role="status" aria-label={t("common.loading")}>
+      <Skeleton className="h-44 rounded-lg" />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex flex-col gap-6">
+          <Skeleton className="h-72 rounded-lg" />
+          <Skeleton className="h-40 rounded-lg" />
+        </div>
+        <Skeleton className="h-64 rounded-lg" />
+      </div>
+    </div>
+  );
+}
+
+function Hero({ order }: { order: Order }) {
+  const { t, lang } = useT();
+  const a = order.assessment;
+  return (
+    <Card>
+      <CardContent className="relative flex flex-wrap items-center gap-6">
+        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted text-xl font-semibold">
+          {(order.buyer.name || "?").trim().charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1 basis-60">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="truncate text-xl font-semibold">{order.buyer.name || t("orders.unnamed")}</h1>
+            <StatusBadge status={order.status} />
+          </div>
+          <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            <span className="num">{t("order.number", { id: order.id })}</span>
+            <span className="num inline-flex items-center gap-1">
+              <PhoneIcon aria-hidden className="size-3.5" />
+              {order.buyer.phone_masked}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <ClockIcon aria-hidden className="size-3.5" />
+              {dateTime(order.created_at, lang)}
+            </span>
+          </p>
+        </div>
+        <div className="flex flex-col">
+          <span className="text-sm text-muted-foreground">{t("order.price")}</span>
+          <span className="num text-2xl font-semibold">{taka(order.price)}</span>
+          <span className="num text-sm text-muted-foreground">
+            {t("order.profit")} {taka(order.profit)}
+          </span>
+        </div>
+        {a && <RiskGauge level={a.risk_level} p={a.p_return} />}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Recommendation({ assessment: a, open }: { assessment: Assessment; open: boolean }) {
   const { t, lang } = useT();
   return (
     <Card className="text-base">
@@ -118,9 +191,7 @@ function Recommendation({
           <p className="text-sm text-muted-foreground">
             {t("order.recommended")}
           </p>
-          <p className="text-3xl leading-tight font-bold text-primary">
-            {t(`action.${a.recommended}`)}
-          </p>
+          <p className="text-2xl leading-tight font-semibold tracking-tight">{t(`action.${a.recommended}`)}</p>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span>{t("order.returnChance")}</span>
             <RiskBadge level={a.risk_level} p={a.p_return} />
@@ -128,47 +199,30 @@ function Recommendation({
         </div>
 
         {a.uncertain && a.final_action === null && open && (
-          <Alert className="border-amber-300 bg-amber-50 text-amber-950">
+          <Alert className="border-warning/50 bg-warning/15 text-foreground">
             <ScaleIcon aria-hidden />
             <AlertTitle>{t("order.uncertain")}</AlertTitle>
-            <AlertDescription className="text-amber-950">
-              {t("order.uncertainText")}
-            </AlertDescription>
+            <AlertDescription className="text-foreground/80">{t("order.uncertainText")}</AlertDescription>
           </Alert>
         )}
 
-        <section className="flex flex-col gap-2">
-          <h2 className="font-semibold">{t("order.why")}</h2>
+        <section className="flex flex-col gap-3">
+          <h2 className="text-base font-semibold">{t("order.why")}</h2>
           <ul className="flex flex-col gap-2">
             {a.reasons.map((reason) => {
               const raises = reason.code.endsWith("_up");
               const Icon = raises ? ArrowUpIcon : ArrowDownIcon;
               return (
-                <li key={reason.code} className="flex items-start gap-2">
-                  <Icon
-                    aria-hidden
-                    className={`mt-1 size-4 shrink-0 ${raises ? "text-red-700" : "text-emerald-700"}`}
-                  />
+                <li key={reason.code} className="flex items-start gap-3 rounded-lg border p-3">
+                  <Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${raises ? "text-destructive" : "text-success"}`} />
                   <span>
                     {reason[lang]}
-                    <span className="block text-sm text-muted-foreground">
-                      {t(raises ? "order.raises" : "order.lowers")}
-                    </span>
+                    <span className="block text-sm text-muted-foreground">{t(raises ? "order.raises" : "order.lowers")}</span>
                   </span>
                 </li>
               );
             })}
           </ul>
-        </section>
-
-        <section className="flex flex-col gap-3">
-          <div>
-            <h2 className="font-semibold">{t("order.earnings")}</h2>
-            <p className="text-sm text-muted-foreground">
-              {t("order.earningsHint")}
-            </p>
-          </div>
-          <EvChart ev={a.ev} recommended={a.recommended} />
         </section>
       </CardContent>
     </Card>
@@ -178,55 +232,42 @@ function Recommendation({
 function ControlNote() {
   const { t } = useT();
   return (
-    <div className="rounded-lg border p-4">
-      <h2 className="font-semibold">{t("order.control")}</h2>
-      <p className="text-muted-foreground">{t("order.controlText")}</p>
-    </div>
+    <Alert className="border-info/40 bg-info/10 py-4 text-foreground">
+      <ScaleIcon aria-hidden />
+      <AlertTitle className="text-base">{t("order.control")}</AlertTitle>
+      <AlertDescription className="text-foreground/80">{t("order.controlText")}</AlertDescription>
+    </Alert>
   );
 }
 
 function Details({ order }: { order: Order }) {
   const { t, lang } = useT();
   const { prior_delivered: delivered, prior_returns: returns } = order.buyer;
-  const rows: [string, string][] = [
-    [t("field.name"), order.buyer.name || t("orders.unnamed")],
-    [t("field.phone"), order.buyer.phone_masked],
-    [
-      t("order.history"),
-      delivered + returns > 0
-        ? t("order.historyText", { delivered, returns })
-        : t("order.historyNone"),
-    ],
-    [t("field.address"), order.address_raw || "—"],
-    [
-      t("field.product"),
-      `${order.product || "—"}${order.quantity > 1 ? ` × ${order.quantity}` : ""}`,
-    ],
-    [t("order.price"), taka(order.price)],
-    [t("order.profit"), taka(order.profit)],
-    [t("order.created"), dateTime(order.created_at, lang)],
+  const rows: [React.ReactNode, string, string, boolean?][] = [
+    [<UserRoundIcon key="u" />, t("field.name"), order.buyer.name || t("orders.unnamed")],
+    [<PhoneIcon key="p" />, t("field.phone"), order.buyer.phone_masked, true],
+    [<CircleDotIcon key="h" />, t("order.history"), delivered + returns > 0 ? t("order.historyText", { delivered, returns }) : t("order.historyNone")],
+    [<MapPinIcon key="a" />, t("field.address"), order.address_raw || "—"],
+    [<PackageIcon key="pr" />, t("field.product"), `${order.product || "—"}${order.quantity > 1 ? ` × ${order.quantity}` : ""}`],
+    [<BanknoteIcon key="pc" />, t("order.price"), taka(order.price), true],
+    [<BanknoteIcon key="pf" />, t("order.profit"), taka(order.profit), true],
+    [<ClockIcon key="c" />, t("order.created"), dateTime(order.created_at, lang)],
   ];
-  if (order.assessment?.final_action) {
-    rows.push([
-      t("order.yourChoice"),
-      t(`action.${order.assessment.final_action}`),
-    ]);
-  }
-  if (order.advance_payment_id)
-    rows.push([t("order.paymentId"), order.advance_payment_id]);
+  if (order.assessment?.final_action) rows.push([<CircleDotIcon key="f" />, t("order.yourChoice"), t(`action.${order.assessment.final_action}`)]);
+  if (order.advance_payment_id) rows.push([<BanknoteIcon key="adv" />, t("order.paymentId"), order.advance_payment_id, true]);
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t("order.details")}</h2>
-      <dl className="flex flex-col divide-y border-y">
-        {rows.map(([label, value]) => (
-          <div key={label} className="grid grid-cols-[7.5rem_1fr] gap-3 py-2">
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="min-w-0 wrap-break-word">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <dl className="flex flex-col divide-y">
+      {rows.map(([icon, label, value, mono]) => (
+        <div key={label} className="grid grid-cols-[8.5rem_1fr] items-start gap-3 py-3 first:pt-0 last:pb-0">
+          <dt className="flex items-center gap-2 text-sm text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0">
+            {icon}
+            {label}
+          </dt>
+          <dd className={`min-w-0 wrap-break-word ${mono ? "num" : ""}`}>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -238,49 +279,82 @@ function Timeline({ order }: { order: Order }) {
   const call = order.latest_call;
   const s = order.status;
   const shipped = ["shipped", "delivered", "returned"].includes(s);
-  const steps: [string, string?][] = [
-    [t("timeline.created"), dateTime(order.created_at, lang)],
-  ];
-  if (a)
-    steps.push([
-      t("timeline.assessed", { action: t(`action.${a.recommended}`) }),
-    ]);
+  const steps: [string, string?][] = [[t("timeline.created"), dateTime(order.created_at, lang)]];
+  if (a) steps.push([t("timeline.assessed", { action: t(`action.${a.recommended}`) })]);
   if (a?.final_action) {
-    steps.push([
-      t(a.overridden ? "timeline.overridden" : "timeline.decided", {
-        action: t(`action.${a.final_action}`),
-      }),
-    ]);
+    steps.push([t(a.overridden ? "timeline.overridden" : "timeline.decided", { action: t(`action.${a.final_action}`) })]);
   }
   if (call) {
-    steps.push([
-      call.outcome
-        ? t("timeline.callEnded", { outcome: t(`outcome.${call.outcome}`) })
-        : t("timeline.callStarted"),
-    ]);
+    steps.push([call.outcome ? t("timeline.callEnded", { outcome: t(`outcome.${call.outcome}`) }) : t("timeline.callStarted")]);
   }
-  if (s === "awaiting_advance" || order.advance_payment_id)
-    steps.push([t("timeline.advanceAsked")]);
+  if (s === "awaiting_advance" || order.advance_payment_id) steps.push([t("timeline.advanceAsked")]);
   if (order.advance_payment_id) steps.push([t("timeline.advancePaid")]);
   if (shipped) steps.push([t("timeline.shipped")]);
-  if (s === "delivered" || s === "returned" || s === "cancelled")
-    steps.push([t(`timeline.${s}`)]);
+  if (s === "delivered" || s === "returned" || s === "cancelled") steps.push([t(`timeline.${s}`)]);
+
+  if (steps.length === 0)
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <ClockIcon aria-hidden />
+          </EmptyMedia>
+          <EmptyTitle>{t("timeline.empty")}</EmptyTitle>
+          <EmptyDescription>{t("timeline.emptyText")}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t("timeline.title")}</h2>
-      <ol className="flex flex-col border-s">
-        {steps.map(([label, time], i) => (
-          <li key={i} className="relative ps-4 pb-3 last:pb-0">
+    <ol className="flex flex-col border-s-2 border-border">
+      {steps.map(([label, time], i) => {
+        const last = i === steps.length - 1;
+        return (
+          <li key={i} className="relative ps-5 pb-4 last:pb-0">
             <span
               aria-hidden
-              className={`absolute -start-1.25 top-2 size-2 rounded-full ${i === steps.length - 1 ? "bg-primary" : "bg-muted-foreground"}`}
+              className={`absolute top-1.5 -start-[7px] size-3 rounded-full ring-4 ring-card ${last ? "bg-primary" : "bg-muted-foreground/50"}`}
             />
-            <p>{label}</p>
-            {time && <p className="text-sm text-muted-foreground">{time}</p>}
+            <p className={last ? "font-semibold" : ""}>{label}</p>
+            {time && <p className="num text-sm text-muted-foreground">{time}</p>}
           </li>
-        ))}
-      </ol>
-    </section>
+        );
+      })}
+    </ol>
+  );
+}
+
+function CallSummary({ order }: { order: Order }) {
+  const { t } = useT();
+  const call = order.latest_call;
+  if (!call)
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <PhoneIcon aria-hidden />
+          </EmptyMedia>
+          <EmptyTitle>{t("call.none")}</EmptyTitle>
+          <EmptyDescription>{t("call.noneText")}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  return (
+    <dl className="flex flex-col divide-y">
+      <div className="grid grid-cols-[8.5rem_1fr] gap-3 py-3 first:pt-0">
+        <dt className="text-sm text-muted-foreground">{t("call.mode")}</dt>
+        <dd>{call.mode === "web" ? t("call.web") : t("call.phone")}</dd>
+      </div>
+      <div className="grid grid-cols-[8.5rem_1fr] gap-3 py-3">
+        <dt className="text-sm text-muted-foreground">{t("order.callResult")}</dt>
+        <dd>{call.outcome ? t(`outcome.${call.outcome}`) : t("call.waiting")}</dd>
+      </div>
+      {call.corrected_address && (
+        <div className="grid grid-cols-[8.5rem_1fr] gap-3 py-3 last:pb-0">
+          <dt className="text-sm text-muted-foreground">{t("field.address")}</dt>
+          <dd className="wrap-break-word">{call.corrected_address}</dd>
+        </div>
+      )}
+    </dl>
   );
 }

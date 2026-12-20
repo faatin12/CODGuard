@@ -1,23 +1,32 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
+import { ShieldAlertIcon, ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
 import { percent } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import type { RiskLevel } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const TONE: Record<RiskLevel, string> = {
-  low: "bg-emerald-100 text-emerald-900",
-  medium: "bg-amber-100 text-amber-950",
-  high: "bg-red-100 text-red-900",
+  low: "bg-success/12 text-emerald-700 ring-success/25 dark:text-emerald-300",
+  medium: "bg-warning/18 text-amber-800 ring-warning/35 dark:text-amber-200",
+  high: "bg-destructive/12 text-red-700 ring-destructive/25 dark:text-red-300",
 };
+const ICON = { low: ShieldCheckIcon, medium: TriangleAlertIcon, high: ShieldAlertIcon };
 
 /** Level in words plus the percentage: colour is never the only signal. */
-export function RiskBadge({ level, p }: { level: RiskLevel; p: number }) {
+export function RiskBadge({ level, p, className }: { level: RiskLevel; p: number; className?: string }) {
   const { t } = useT();
+  const Icon = ICON[level];
   return (
-    <Badge className={cn("h-6 tabular-nums", TONE[level])}>
-      {t(`risk.${level}`)} · {percent(p)}
-    </Badge>
+    <span
+      className={cn(
+        "inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap ring-1 ring-inset",
+        TONE[level],
+        className,
+      )}
+    >
+      <Icon aria-hidden className="size-3.5" />
+      {t(`risk.${level}`)} · <span className="num">{percent(p)}</span>
+    </span>
   );
 }

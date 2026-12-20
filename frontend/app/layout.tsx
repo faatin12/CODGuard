@@ -1,16 +1,21 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Hind_Siliguri } from "next/font/google";
+import { Geist_Mono, Hind_Siliguri, Plus_Jakarta_Sans } from "next/font/google";
+import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import { LangProvider } from "@/lib/i18n";
 import "./globals.css";
 
-// Bangla first: one font that covers Bangla and Latin text.
-const hindSiliguri = Hind_Siliguri({
-  variable: "--font-sans",
+// Jakarta has no Bengali glyphs, so Bangla text falls through to Hind Siliguri in the same stack.
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+});
+const hind = Hind_Siliguri({
+  variable: "--font-hind",
   subsets: ["bengali", "latin"],
   weight: ["400", "500", "600", "700"],
 });
-
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
@@ -25,11 +30,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="bn"
-      className={`${hindSiliguri.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
+      className={`${jakarta.variable} ${hind.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
-        <LangProvider>{children}</LangProvider>
-        <Toaster position="top-center" />
+      <body className="flex min-h-full flex-col">
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+          <LangProvider>{children}</LangProvider>
+          <Toaster richColors position="top-right" />
+        </ThemeProvider>
       </body>
     </html>
   );

@@ -27,7 +27,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const body = await res.json().catch(() => null);
   if (res.ok && body !== null) return body as T;
 
-  if (res.status === 401 && window.location.pathname !== "/login") {
+  if (res.status === 401 && !["/login", "/signup"].includes(window.location.pathname)) {
     // A full load also drops cached data from the ended session.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
