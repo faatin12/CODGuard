@@ -33,7 +33,7 @@ Restart `npm run dev` after changing `BACKEND_URL`. For `npm run build`, the val
 - SWR for data fetching
 - Recharts through the shadcn `Chart` component, for the dashboard. The EV chart is plain HTML: it has three bars with every value printed beside them, so a chart library added weight but nothing to read
 - `retell-client-js-sdk` for web calls 
-- `next/font` with **Hind Siliguri** or **Noto Sans Bengali** for Bangla text
+- `next/font` with **Anek Bangla** for Bangla text
 
 Do not add a global state library. Server state lives in SWR; the language choice lives in one React context saved to `localStorage`.
 
@@ -58,7 +58,7 @@ Do not add a global state library. Server state lives in SWR; the language choic
 - **Colors** come from `public/logo.png`: emerald (about `#14B37D`) and ink navy (about `#0B1220`). The emerald is the one accent: primary buttons, focus ring, active states; it is a little darker than the logo green in light theme so white button text passes contrast. Other colors are reserved for meaning (risk, status, success/warning/info tokens, chart colors 1-5).
 - **Backgrounds and surfaces** follow Linear, Vercel and Stripe: a flat neutral canvas (near-white light, near-black dark, almost no hue), white cards in light and one step lighter in dark, separated by a 1px border, with no card shadows. Only popovers, dropdowns and dialogs are elevated. Radius is 0.5rem. The brand-navy sidebar stays (flat, no glow); its icon chips are flat tinted colors per item. **Why:** the user rejected gradients, glows, blobs and hover-lift as "AI-looking"; the rule is no decoration: no gradients, blur, glow shadows, fake metrics, pulsing or ping animations (one pulse remains: the "Calling" status dot), no page enter animations, and badges only for status and risk.
 - **Auth screens**: split layout on large screens: flat navy panel with logo, one headline and three plain value points; form on the plain canvas. Chosen over a centered-only form because it keeps the brand moment without fake data.
-- **Fonts**: Plus Jakarta Sans for Latin (modern, readable at small sizes), Hind Siliguri as the Bangla fallback in the same stack because Jakarta has no Bengali glyphs, Geist Mono with `tabular-nums` (class `.num`) for amounts, IDs and phones so digits line up.
+- **Fonts**: Plus Jakarta Sans for Latin (modern, readable at small sizes), Anek Bangla as the Bangla fallback in the same stack because Jakarta has no Bengali glyphs (chosen over Hind Siliguri, which read dated next to Jakarta; Anek is a modern variable font, 100–800, with shapes that match a geometric sans), Geist Mono with `tabular-nums` (class `.num`) for amounts, IDs and phones so digits line up.
 - **Shell**: shadcn `Sidebar` (`collapsible="icon"`, sheet on phones) with colored icon chips per item, a breadcrumb top bar, language and theme toggles (next-themes, class strategy, default light). Review queue is `/orders?review=1`.
 - **States**: every async button uses `loading`; loading pages use skeletons; empty and error states use `Empty`; only dialog and sheet animations from shadcn remain, off under `motion-reduce`.
 - **Decision: the orders list/detail split view was removed.** The user found one view with list and detail side by side cramped. `/orders` is now a full-width table and `/orders/[id]` a full page (hero card, recommendation + EV chart, sticky action panel, tabs for details/history/call). This replaces ux-flows.md 1.4.
