@@ -347,5 +347,6 @@
   "integrations.text": "Connect your store so orders reach CODGuard on their own. Pick your platform for a step-by-step guide.",
   "integrations.myUrl": "My webhook URL",
   "integrations.minutes": "~{n} min",
-  "integrations.preview": "Preview"
+  "integrations.preview": "Preview",
+  "nav.security": "Security"
 }

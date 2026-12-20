@@ -144,3 +144,7 @@ Decisions: one form and one sticky save bar for all sections (the API is one PAT
 `/integrations` (sidebar, Account group) lists setup guides: Shopify, WooCommerce, Google Sheets (Zapier/Make), Custom API (curl/Node/Python) and Facebook/WhatsApp (paste on New order). Guide content is static data in `lib/integration-guides.ts`, with `{en, bn}` pairs picked by the current language, and the seller's real webhook URL is substituted for `{url}` in snippets.
 
 Decisions: every guide is badged "Preview" because only the generic webhook (`POST /api/hooks/orders/<token>`) exists in the backend. The Shopify Flow, WooCommerce adapter and Zapier steps are unverified against those platforms, and no native connectors are built. Guide text lives in a data file, not `messages/*.json`, to avoid ~100 keys for content that will be replaced when real connectors land.
+
+## Security page (mock)
+
+`/security` (sidebar, Account group) is a split view: a section nav (tabs on phones) with one panel at a time. It shows password change, two-step verification toggle, signed-in devices, webhook token regeneration (confirm dialog) and recent sign-in activity. Everything is static or local state and says "Preview only" via toast: the backend has no password-change, 2FA, session-list or token-rotation endpoints, so none of it persists. Page text is inline `{en, bn}` pairs, not `messages/*.json`, to be replaced when the endpoints exist. Real protections today: login throttling and the register rate limit.

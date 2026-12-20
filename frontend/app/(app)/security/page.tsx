@@ -1,0 +1,195 @@
+"use client";
+
+import { useState } from "react";
+import { HistoryIcon, KeyRoundIcon, LaptopIcon, LockIcon, MonitorSmartphoneIcon, ShieldCheckIcon, SmartphoneIcon, type LucideIcon } from "lucide-react";
+import { toast } from "sonner";
+import { PageHeader } from "@/components/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+// Mock page: the backend has no password-change, 2FA, session or token-rotation endpoints yet.
+const SESSIONS = [
+  { id: 1, device: "Chrome · Linux", place: "Dhaka, BD", when: { en: "Active now", bn: "এখন সক্রিয়" }, current: true, mobile: false },
+  { id: 2, device: "Safari · iPhone", place: "Dhaka, BD", when: { en: "2 hours ago", bn: "২ ঘণ্টা আগে" }, current: false, mobile: true },
+  { id: 3, device: "Chrome · Windows", place: "Chattogram, BD", when: { en: "3 days ago", bn: "৩ দিন আগে" }, current: false, mobile: false },
+];
+const ACTIVITY = [
+  { id: 1, what: { en: "Signed in", bn: "সাইন ইন" }, ip: "103.12.xx.xx", when: { en: "Today, 10:42", bn: "আজ, ১০:৪২" }, ok: true },
+  { id: 2, what: { en: "Wrong password", bn: "ভুল পাসওয়ার্ড" }, ip: "45.77.xx.xx", when: { en: "Yesterday, 23:10", bn: "গতকাল, ২৩:১০" }, ok: false },
+  { id: 3, what: { en: "Signed in", bn: "সাইন ইন" }, ip: "103.12.xx.xx", when: { en: "Yesterday, 09:05", bn: "গতকাল, ০৯:০৫" }, ok: true },
+];
+
+export default function SecurityPage() {
+  const { lang } = useT();
+  const tx = (en: string, bn: string) => (lang === "bn" ? bn : en);
+  const preview = () => toast.info(tx("Preview only. Nothing was changed.", "এটি প্রিভিউ। কিছু পরিবর্তন হয়নি।"));
+  const [twoFa, setTwoFa] = useState(false);
+  const [sessions, setSessions] = useState(SESSIONS);
+  const [rotate, setRotate] = useState(false);
+  const [tab, setTab] = useState("password");
+  const TABS: { id: string; icon: LucideIcon; label: string }[] = [
+    { id: "password", icon: LockIcon, label: tx("Password", "পাসওয়ার্ড") },
+    { id: "twofa", icon: ShieldCheckIcon, label: tx("Two-step", "টু-স্টেপ") },
+    { id: "devices", icon: MonitorSmartphoneIcon, label: tx("Devices", "ডিভাইস") },
+    { id: "token", icon: KeyRoundIcon, label: tx("Webhook token", "ওয়েবহুক টোকেন") },
+    { id: "activity", icon: HistoryIcon, label: tx("Activity", "অ্যাক্টিভিটি") },
+  ];
+  const [pw, setPw] = useState({ cur: "", next: "", again: "" });
+  const mismatch = pw.again !== "" && pw.next !== pw.again;
+  const short = pw.next !== "" && pw.next.length < 8;
+  const ready = pw.cur !== "" && pw.next.length >= 8 && pw.next === pw.again;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={tx("Security", "নিরাপত্তা")}
+        description={tx("Protect your account and the webhook that feeds it orders.", "আপনার অ্যাকাউন্ট এবং অর্ডার আসার ওয়েবহুক সুরক্ষিত রাখুন।")}
+        actions={<Badge variant="secondary">{tx("Preview", "প্রিভিউ")}</Badge>}
+      />
+
+      <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,44rem)]">
+        <nav aria-label={tx("Security sections", "নিরাপত্তার অংশ")} className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+          {TABS.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              aria-current={tab === x.id ? "true" : undefined}
+              onClick={() => setTab(x.id)}
+              className={cn("flex h-11 shrink-0 items-center gap-2.5 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground", tab === x.id && "bg-muted font-medium text-foreground")}
+            >
+              <x.icon aria-hidden className="size-4" />
+              {x.label}
+            </button>
+          ))}
+        </nav>
+        <div className="min-w-0">
+      <Section id="password" tab={tab} title={tx("Password", "পাসওয়ার্ড")} text={tx("Use at least 8 characters you don’t use anywhere else.", "কমপক্ষে ৮ অক্ষরের, অন্য কোথাও ব্যবহার করেননি এমন পাসওয়ার্ড দিন।")}>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            preview();
+            setPw({ cur: "", next: "", again: "" });
+          }}
+        >
+          <Field id="pw-cur" label={tx("Current password", "বর্তমান পাসওয়ার্ড")} value={pw.cur} onChange={(cur) => setPw({ ...pw, cur })} auto="current-password" />
+          <Field id="pw-new" label={tx("New password", "নতুন পাসওয়ার্ড")} value={pw.next} onChange={(next) => setPw({ ...pw, next })} auto="new-password" error={short ? tx("At least 8 characters.", "কমপক্ষে ৮ অক্ষর দিন।") : undefined} />
+          <Field id="pw-again" label={tx("Repeat new password", "নতুন পাসওয়ার্ড আবার")} value={pw.again} onChange={(again) => setPw({ ...pw, again })} auto="new-password" error={mismatch ? tx("Passwords don’t match.", "পাসওয়ার্ড মিলছে না।") : undefined} />
+          <div>
+            <Button type="submit" className="h-11" disabled={!ready}>{tx("Update password", "পাসওয়ার্ড বদলান")}</Button>
+          </div>
+        </form>
+      </Section>
+
+      <Section id="twofa" tab={tab} title={tx("Two-step verification", "টু-স্টেপ ভেরিফিকেশন")} text={tx("Ask for a code from your phone each time you sign in.", "প্রতিবার সাইন ইনে ফোনের কোড চাইবে।")}>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <ShieldCheckIcon aria-hidden className={cn("size-5 shrink-0", twoFa ? "text-primary" : "text-muted-foreground")} />
+            <p className="text-sm">{twoFa ? tx("On. Your account asks for a code.", "চালু। কোড চাওয়া হবে।") : tx("Off. Only a password is needed.", "বন্ধ। শুধু পাসওয়ার্ড লাগে।")}</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={twoFa}
+            aria-label={tx("Two-step verification", "টু-স্টেপ ভেরিফিকেশন")}
+            onClick={() => {
+              setTwoFa(!twoFa);
+              preview();
+            }}
+            className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", twoFa ? "bg-primary" : "bg-muted-foreground/30")}
+          >
+            <span className={cn("absolute top-0.5 left-0.5 size-6 rounded-full bg-white transition-transform", twoFa && "translate-x-5")} />
+          </button>
+        </div>
+      </Section>
+
+      <Section id="devices" tab={tab} title={tx("Signed-in devices", "সাইন-ইন করা ডিভাইস")} text={tx("Sign out any device you don’t recognise.", "চেনেন না এমন ডিভাইস সাইন আউট করুন।")}>
+        <ul className="divide-y">
+          {sessions.map((s) => (
+            <li key={s.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+              {s.mobile ? <SmartphoneIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" /> : <LaptopIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">{s.device}{s.current && <Badge className="ml-2" variant="outline">{tx("This device", "এই ডিভাইস")}</Badge>}</p>
+                <p className="text-sm text-muted-foreground">{s.place} · {s.when[lang]}</p>
+              </div>
+              {!s.current && (
+                <Button variant="outline" className="h-11" onClick={() => { setSessions(sessions.filter((x) => x.id !== s.id)); preview(); }}>
+                  {tx("Sign out", "সাইন আউট")}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section id="token" tab={tab} title={tx("Webhook token", "ওয়েবহুক টোকেন")} text={tx("If your webhook URL leaked, make a new one. The old URL stops working at once.", "ওয়েবহুক URL ফাঁস হলে নতুন বানান। পুরনো URL সাথে সাথে বন্ধ হবে।")}>
+        <Button variant="outline" className="h-11 gap-2" onClick={() => setRotate(true)}>
+          <KeyRoundIcon aria-hidden />
+          {tx("Generate new token", "নতুন টোকেন বানান")}
+        </Button>
+      </Section>
+
+      <Section id="activity" tab={tab} title={tx("Recent sign-in activity", "সাম্প্রতিক সাইন-ইন")} text={tx("Failed attempts are rate-limited automatically.", "ব্যর্থ চেষ্টা নিজে থেকেই সীমিত হয়।")}>
+        <ul className="divide-y">
+          {ACTIVITY.map((a) => (
+            <li key={a.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{a.what[lang]}</p>
+                <p className="num text-sm text-muted-foreground">{a.ip} · {a.when[lang]}</p>
+              </div>
+              <Badge variant={a.ok ? "outline" : "destructive"}>{a.ok ? tx("Success", "সফল") : tx("Failed", "ব্যর্থ")}</Badge>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+        </div>
+      </div>
+
+      <Dialog open={rotate} onOpenChange={setRotate}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{tx("Generate a new webhook token?", "নতুন ওয়েবহুক টোকেন বানাবেন?")}</DialogTitle>
+            <DialogDescription>
+              {tx("Your store and automations keep sending orders to the old URL until you update them. Those orders will be rejected.", "আপনার স্টোর ও অটোমেশন পুরনো URL-এ পাঠাতে থাকবে যতক্ষণ না বদলান। সেই অর্ডার গ্রহণ হবে না।")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" className="h-11" onClick={() => setRotate(false)}>{tx("Cancel", "বাতিল")}</Button>
+            <Button className="h-11" onClick={() => { setRotate(false); preview(); }}>{tx("Generate", "বানান")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function Section({ id, tab, title, text, children }: { id: string; tab: string; title: string; text: string; children: React.ReactNode }) {
+  return (
+    <Card id={`sec-${id}`} hidden={tab !== id}>
+      <CardContent className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-base font-semibold">{title}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{text}</p>
+        </div>
+        {children}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Field({ id, label, value, onChange, auto, error }: { id: string; label: string; value: string; onChange: (v: string) => void; auto: string; error?: string }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} type="password" autoComplete={auto} className="h-11" value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} aria-describedby={error ? `${id}-err` : undefined} />
+      {error && <p id={`${id}-err`} className="text-sm text-destructive">{error}</p>}
+    </div>
+  );
+}

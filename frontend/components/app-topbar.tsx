@@ -25,6 +25,7 @@ function crumbs(path: string, review: boolean, id?: string): [string | null, Mes
   if (id) return [["/orders", "nav.orders"], [null, "order.number", { id }]];
   if (path === "/dashboard") return [[null, "nav.dashboard"]];
   if (path === "/integrations") return [[null, "nav.integrations"]];
+  if (path === "/security") return [[null, "nav.security"]];
   if (path === "/settings") return [[null, "nav.settings"]];
   return [];
 }
