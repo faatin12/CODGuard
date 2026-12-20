@@ -3,7 +3,7 @@
 All endpoints are under `/api/`, **without a trailing slash**. JSON. Session auth with CSRF, except the two webhooks. Stored phones are always masked in responses (`01X****678`); only `orders/extract` echoes the phone the seller just pasted.
 
 - Not logged in → `401`. Validation error → `400` with DRF's `{field: [messages]}`. Action not allowed in the order's current state → `409 {"error": "<code>"}` (`order_closed`, `order_not_callable`, `order_cancelled`, `phone_calls_disabled`, ...).
-- Lists are paginated: `{count, next, previous, results}`, 50 per page, `?page=2`.
+- Lists are paginated: `{count, next, previous, results}`, 50 per page by default, `?page=2`. `GET /orders` also takes `?page_size=` (max 100).
 - `GET /api/health` → `{ok: true}` (no auth), for uptime checks.
 
 | Method | Path | Body | Returns |

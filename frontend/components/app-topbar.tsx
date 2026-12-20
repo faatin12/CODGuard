@@ -15,7 +15,6 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { buttonVariants } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useT, type MessageKey } from "@/lib/i18n";
 
@@ -39,7 +38,6 @@ export function AppTopbar() {
   return (
     <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3 sm:px-5">
       <SidebarTrigger className="size-11 [&_svg]:size-5" aria-label={t("nav.toggle")} />
-      <Separator orientation="vertical" className="mx-1 hidden h-5 sm:block" />
       <Breadcrumb className="min-w-0">
         <BreadcrumbList className="flex-nowrap">
           {items.map(([href, label, vars], i) => (

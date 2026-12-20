@@ -82,6 +82,11 @@ class CsrfView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class OrdersPagination(PageNumberPagination):
+    page_size_query_param = "page_size"  # ?page_size=25; the list screen lets the seller pick
+    max_page_size = 100
+
+
 @method_decorator(csrf_protect, name="post")
 class LoginView(APIView):
     permission_classes = [AllowAny]
@@ -206,7 +211,7 @@ class OrdersView(SellerView):
             qs = qs.filter(assessment__recommended=q["recommended"], is_control=False)
         if q.get("review") in {"1", "true"}:
             qs = services.review_only(qs)
-        paginator = PageNumberPagination()
+        paginator = OrdersPagination()
         page = paginator.paginate_queryset(qs, request, view=self)
         return paginator.get_paginated_response(s.OrderSerializer(page, many=True).data)
 

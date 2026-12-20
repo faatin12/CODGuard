@@ -127,3 +127,7 @@ Next.js keeps a page mounted after you navigate away (`cacheComponents`), so a f
 - Every button has a loading state, and every API error shows a Sonner toast. No silent failures during the demo.
 - Accessibility: labelled inputs, focus states, color is never the only risk signal (always include text).
 - Bangla text uses `lang="bn"` on its element so the font and screen readers handle it correctly.
+
+## Pagination
+
+`PaginationBar` (`components/pagination-bar.tsx`) sits under the orders table: "Showing 1–50 of 230", numbered pages (first, last, current ±1, with gaps), previous/next, and a rows-per-page select (10/25/50/100). Page and size live in the query string (`?page=`, `?page_size=`, default 50 is omitted), and any filter or size change goes back to page 1. The backend takes `?page_size=` on `GET /api/orders` (`OrdersPagination`, max 100), so the select is real, not a client-side slice. The bar hides when there are 10 rows or fewer. Known gap: a page past the end (for example a stale link after orders were removed) returns 404 and shows the load-error state.

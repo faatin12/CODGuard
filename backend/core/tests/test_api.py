@@ -176,6 +176,14 @@ class OrderFlowTests(ApiTestCase):
         self.assertEqual(second["buyer"]["prior_returns"], 1)
         self.assertGreater(second["assessment"]["p_return"], first["assessment"]["p_return"])
 
+    def test_orders_page_size(self):
+        for _ in range(3):
+            self.create()
+        body = self.client.get("/api/orders?page_size=2").json()
+        self.assertEqual((body["count"], len(body["results"])), (3, 2))
+        self.assertIsNotNone(body["next"])
+        self.assertEqual(len(self.client.get("/api/orders?page_size=1000").json()["results"]), 3)
+
     def test_control_orders_hide_assessment(self):
         self.seller.control_share = 1.0
         self.seller.save()

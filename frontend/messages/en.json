@@ -296,5 +296,9 @@
   "settings.bandText": "When to ask you to decide, and how many orders skip the recommendation to measure savings.",
   "settings.unsaved": "You have unsaved changes",
   "settings.upToDate": "All changes saved",
-  "signup.too_many": "Too many sign-ups from this network. Try again in an hour."
+  "signup.too_many": "Too many sign-ups from this network. Try again in an hour.",
+  "pager.label": "Pagination",
+  "pager.showing": "Showing {from}–{to} of {count}",
+  "pager.perPage": "Rows per page",
+  "pager.page": "Page {n}"
 }

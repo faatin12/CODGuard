@@ -7,6 +7,7 @@ import { ChevronRightIcon, FilterXIcon, InboxIcon, PlusIcon, SearchXIcon } from 
 import useSWR from "swr";
 import { LoadError } from "@/components/load-error";
 import { PageHeader } from "@/components/page-header";
+import { PAGE_SIZES, PaginationBar } from "@/components/pagination-bar";
 import { RiskBadge } from "@/components/risk-badge";
 import { StatusBadge } from "@/components/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -45,18 +46,21 @@ function Orders() {
   const status = params.get("status") ?? "";
   const recommended = params.get("recommended") ?? "";
   const page = Number(params.get("page")) || 1;
+  const sizeParam = Number(params.get("page_size"));
+  const pageSize = (PAGE_SIZES as readonly number[]).includes(sizeParam) ? sizeParam : 50;
   const filtered = Boolean(status || recommended || filter === "review");
 
-  function setParams(changes: Record<string, string>) {
+  // Any filter change goes back to page 1; paging itself keeps the page.
+  function setParams(changes: Record<string, string>, keepPage = false) {
     const next = new URLSearchParams(params);
-    for (const [k, v] of Object.entries({ page: "", ...changes })) {
+    for (const [k, v] of Object.entries({ ...(keepPage ? {} : { page: "" }), ...changes })) {
       if (v) next.set(k, v);
       else next.delete(k);
     }
     router.replace(`${path}?${next}`);
   }
   const { data, error, isLoading, mutate } = useSWR<Page<Order>>(
-    `/api/orders?page=${page}${filter === "review" ? "&review=1" : ""}${status ? `&status=${status}` : ""}${recommended ? `&recommended=${recommended}` : ""}`,
+    `/api/orders?page=${page}&page_size=${pageSize}${filter === "review" ? "&review=1" : ""}${status ? `&status=${status}` : ""}${recommended ? `&recommended=${recommended}` : ""}`,
     get,
   );
 
@@ -164,16 +168,14 @@ function Orders() {
         </Empty>
       )}
       {data && data.count > 0 && <OrdersTable orders={data.results.map(applyLocalStatus)} />}
-      {data && (data.previous || data.next) && (
-        <div className="flex items-center justify-between">
-          <Button variant="outline" className="h-11 px-5" disabled={!data.previous} onClick={() => setParams({ page: String(page - 1) })}>
-            {t("orders.prev")}
-          </Button>
-          <span className="num text-sm text-muted-foreground">{page}</span>
-          <Button variant="outline" className="h-11 px-5" disabled={!data.next} onClick={() => setParams({ page: String(page + 1) })}>
-            {t("orders.next")}
-          </Button>
-        </div>
+      {data && (
+        <PaginationBar
+          page={page}
+          pageSize={pageSize}
+          count={data.count}
+          onPage={(p) => setParams({ page: String(p) }, true)}
+          onPageSize={(n) => setParams({ page_size: n === 50 ? "" : String(n) })}
+        />
       )}
     </div>
   );
