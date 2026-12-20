@@ -20,7 +20,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { get, send } from "@/lib/api";
+import { ApiError, get, send } from "@/lib/api";
 import { countCall } from "@/lib/mock-calls";
 import { useT, type MessageKey } from "@/lib/i18n";
 import type { Me, Order } from "@/lib/types";
@@ -36,20 +36,37 @@ const STEPS: { phases: Phase[]; label: MessageKey; icon: typeof PhoneIcon }[] = 
 ];
 
 /** Starts a Retell call and, once it ends, waits for the result that arrives through the webhook. */
-export function CallPanel({ order, onChange }: { order: Order; onChange: (order: Order) => void }) {
+export function CallPanel({
+  order,
+  onChange,
+  children,
+}: {
+  order: Order;
+  onChange: (order: Order) => void;
+  /** The manual decision buttons. Shown whenever no call is running here, so a lost call never blocks the order. */
+  children: React.ReactNode;
+}) {
   const { t, errorText } = useT();
   const { data: me } = useSWR<Me>("/api/auth/me", get);
   const [phase, setPhase] = useState<Phase>("idle");
   const [hidden, setHidden] = useState(false);
   const [speaker, setSpeaker] = useState<"agent" | "user" | null>(null);
   const [lastMode, setLastMode] = useState<"web" | "phone">("web");
+  const [unavailable, setUnavailable] = useState(false);
   const client = useRef<RetellWebClient | null>(null);
   const timer = useRef<ReturnType<typeof setInterval>>(undefined);
+
+  function endCall() {
+    const web = client.current;
+    client.current = null; // first, so the events this triggers are ignored
+    web?.stopCall();
+  }
 
   useEffect(
     () => () => {
       clearInterval(timer.current);
-      client.current?.stopCall();
+      endCall();
+      setPhase("idle"); // Next.js can bring this page back later with its state
     },
     [],
   );
@@ -80,15 +97,19 @@ export function CallPanel({ order, onChange }: { order: Order; onChange: (order:
   async function start(mode: "web" | "phone") {
     setLastMode(mode);
     setHidden(false);
+    setSpeaker(null);
     setPhase("connecting");
     try {
       const { access_token } = await send<{ access_token: string }>(`/api/orders/${order.id}/calls`, { mode });
       countCall(order.id);
+      onChange(await get<Order>(`/api/orders/${order.id}`)); // now `calling`, which starts the page polling
       if (mode === "phone") return waitForOutcome();
       const web = new RetellWebClient();
       client.current = web;
-      web.on("call_started", () => setPhase("talking"));
+      const current = () => client.current === web;
+      web.on("call_started", () => current() && setPhase("talking"));
       web.on("call_ended", () => {
+        if (!current()) return;
         setSpeaker(null);
         client.current = null;
         waitForOutcome();
@@ -96,14 +117,22 @@ export function CallPanel({ order, onChange }: { order: Order; onChange: (order:
       web.on("agent_start_talking", () => setSpeaker("agent"));
       web.on("agent_stop_talking", () => setSpeaker(null));
       web.on("error", () => {
+        if (!current()) return;
+        endCall();
         toast.error(t("call.failed"));
-        web.stopCall();
         setPhase("failed");
       });
       await web.startCall({ accessToken: access_token });
     } catch (error) {
-      toast.error(errorText(error));
-      setPhase("failed");
+      endCall();
+      if (error instanceof ApiError && error.code === "calls_not_configured") {
+        setUnavailable(true);
+        setPhase("idle");
+      } else {
+        setPhase("failed");
+      }
+      // Anything that is not from our API is the call itself failing, such as a blocked microphone.
+      toast.error(error instanceof ApiError ? errorText(error) : t("call.failed"));
     }
   }
 
@@ -118,13 +147,23 @@ export function CallPanel({ order, onChange }: { order: Order; onChange: (order:
     else setPhase("idle");
   }
 
+  // The call can fail or its result never arrive: the order then stays `calling` with nothing running here.
+  const noResult = phase === "idle" && order.status === "calling";
+
   return (
+    <>
+    {!(unavailable && phase === "idle") && (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">{t("call.title")}</CardTitle>
         <CardDescription>{t("order.callText")}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
+        {noResult && (
+          <p role="status" className="rounded-lg bg-muted/60 p-3 text-sm">
+            {t("call.noResult")}
+          </p>
+        )}
         {phase === "waiting" && hidden ? (
           <Button variant="outline" className="h-11 gap-2" onClick={() => setHidden(false)}>
             <LoaderIcon aria-hidden className="animate-spin motion-reduce:animate-none" />
@@ -134,7 +173,7 @@ export function CallPanel({ order, onChange }: { order: Order; onChange: (order:
           <>
             <Button className="h-11 gap-2 text-base" disabled={phase !== "idle"} onClick={() => start("web")}>
               <MicIcon aria-hidden />
-              {t("call.web")}
+              {t(order.latest_call ? "call.again" : "call.web")}
             </Button>
             {me?.phone_calls_enabled && (
               <Button variant="outline" className="h-11 gap-2 text-base" disabled={phase !== "idle"} onClick={() => start("phone")}>
@@ -230,5 +269,8 @@ export function CallPanel({ order, onChange }: { order: Order; onChange: (order:
         </DialogContent>
       </Dialog>
     </Card>
+    )}
+    {phase === "idle" && children}
+    </>
   );
 }

@@ -77,9 +77,7 @@
   "order.confirmAction": "Confirm: {action}",
   "order.control": "This is a comparison order",
   "order.controlText": "We hide the recommendation on some orders to measure how much CODGuard saves. Handle this one as you usually would.",
-  "order.callTitle": "Call the buyer",
   "order.callText": "Confirm the order and address, then choose what to do.",
-  "order.calling": "The call is in progress. The result will appear here.",
   "order.callResult": "Call result",
   "outcome.confirmed": "The buyer confirmed the order",
   "outcome.cancelled": "The buyer cancelled the order",
@@ -142,7 +140,7 @@
   "dash.districts": "Advance requests by district",
   "dash.districtRow": "{asked} of {total}",
   "dash.simulate": "Simulate outcomes",
-  "dash.simulateAsk": "Mark open orders as delivered or returned with made-up results? Demo only.",
+  "dash.simulateAsk": "Mark every shipped order as delivered or returned with made-up results? Demo only.",
   "dash.simulated": "{n} orders updated",
   "settings.title": "Settings",
   "settings.shop": "Shop name",
@@ -175,7 +173,6 @@
   "call.connecting": "Connecting…",
   "call.talking": "On the call",
   "call.agentTalking": "The assistant is speaking",
-  "call.userTalking": "You are speaking",
   "call.hangup": "End call",
   "call.waiting": "Waiting for the result…",
   "call.failed": "Could not start the call. Phone the buyer yourself.",
@@ -300,5 +297,10 @@
   "pager.label": "Pagination",
   "pager.showing": "Showing {from}–{to} of {count}",
   "pager.perPage": "Rows per page",
-  "pager.page": "Page {n}"
+  "pager.page": "Page {n}",
+  "orders.noMatch": "No orders match these filters.",
+  "new.csvEmpty": "The file has no order rows.",
+  "call.again": "Call again",
+  "call.noResult": "No call result yet. Call again, or phone the buyer yourself and decide below.",
+  "common.copyFailed": "Could not copy. Select the text and copy it yourself."
 }

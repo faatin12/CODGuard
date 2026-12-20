@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CheckIcon, CopyIcon, SaveIcon } from "lucide-react";
 import { toast } from "sonner";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { LoadError } from "@/components/load-error";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -66,6 +66,7 @@ function Section({ title, text, children }: { title: string; text?: string; chil
 
 function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: FullSettings) => void }) {
   const { t, errorText } = useT();
+  const { mutate } = useSWRConfig();
   const initial: Form = Object.fromEntries(
     ["shop_name", ...MONEY.map((m) => m[0]), ...CHANCES.map((c) => c[0]), "uncertain_band", "control_share"].map((k) => [k, String(data[k as keyof FullSettings])]),
   );
@@ -80,6 +81,7 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
     setBusy(true);
     try {
       onSaved(await send<FullSettings>("/api/seller/settings", form, "PATCH"));
+      mutate("/api/auth/me"); // the sidebar shows the shop name
       toast.success(t("common.saved"));
     } catch (error) {
       toast.error(errorText(error));
@@ -88,13 +90,15 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
     }
   }
 
-  const field = (name: string, label: MessageKey, hint?: React.ReactNode, type = "number", wide = false) => (
+  const field = (name: string, label: MessageKey, hint?: React.ReactNode, type = "number", wide = false, max?: number) => (
     <div className={`flex flex-col gap-1.5 ${wide ? "sm:col-span-2" : ""}`} key={name}>
       <Label htmlFor={name}>{t(label)}</Label>
       <Input
         id={name}
         type={type}
         step="any"
+        max={max}
+        maxLength={type === "text" ? 120 : undefined}
         min={type === "number" ? 0 : undefined}
         required
         className={`h-11 ${type === "number" ? "num" : ""}`}
@@ -109,18 +113,18 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
     const rate = data.learned[key];
     const n = data.learned.n[key];
     return (
-      <span>{rate === null ? t("settings.notEnough", { n, min: data.learned.min_n }) : t("settings.learned", { rate: percent(rate), n })}</span>
+      <span>{rate === null || n < data.learned.min_n ? t("settings.notEnough", { n, min: data.learned.min_n }) : t("settings.learned", { rate: percent(rate), n })}</span>
     );
   }
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(webhook);
-      toast.success(t("order.copied"));
+      toast.success(t("common.copied"));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error(t("order.copyFailed"));
+      toast.error(t("common.copyFailed"));
     }
   }
 
@@ -133,11 +137,11 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
         {MONEY.map(([name, label]) => field(name, label))}
       </Section>
       <Section title={t("settings.chances")} text={t("settings.chancesText")}>
-        {CHANCES.map(([name, label, key]) => field(name, label, learned(key)))}
+        {CHANCES.map(([name, label, key]) => field(name, label, learned(key), "number", false, 1))}
       </Section>
       <Section title={t("settings.bandTitle")} text={t("settings.bandText")}>
         {field("uncertain_band", "settings.band", t("settings.bandHint"))}
-        {field("control_share", "settings.control")}
+        {field("control_share", "settings.control", undefined, "number", false, 1)}
       </Section>
 
       <section className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">

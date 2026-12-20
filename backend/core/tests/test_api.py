@@ -191,6 +191,16 @@ class OrderFlowTests(ApiTestCase):
         self.assertTrue(order["is_control"])
         self.assertIsNone(order["assessment"])
         self.assertTrue(Assessment.objects.filter(order_id=order["id"]).exists())
+        self.assertIsNone(order["final_action"])
+        resp = self.client.post(f"/api/orders/{order['id']}/decision", {"action": "call"}, format="json")
+        self.assertEqual(resp.json()["final_action"], "call")  # the seller's own choice still shows
+        self.assertIsNone(resp.json()["assessment"])
+
+    def test_decision_is_allowed_while_a_call_has_no_result(self):
+        order = self.create()
+        Order.objects.filter(pk=order["id"]).update(status=Order.Status.CALLING)
+        resp = self.client.post(f"/api/orders/{order['id']}/decision", {"action": "ship"}, format="json")
+        self.assertEqual((resp.status_code, resp.json()["status"]), (200, "shipped"))
 
     def test_demo_sample_phone_never_control(self):
         self.seller.control_share = 1.0

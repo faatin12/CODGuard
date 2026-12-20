@@ -143,10 +143,11 @@ export function OrderActions({ order, onChange }: { order: Order; onChange: (ord
     switch (order.status) {
       case "new":
       case "assessed":
+      case "calling": // with a call running here the actions are hidden, so this means it failed or its result never came
         return (
           <>
             <CallResult order={order} {...panel} />
-            {order.assessment?.final_action === "call" ? (
+            {order.final_action === "call" ? (
               <AfterCall
                 orderId={order.id}
                 called={order.latest_call !== null}
@@ -158,8 +159,6 @@ export function OrderActions({ order, onChange }: { order: Order; onChange: (ord
             )}
           </>
         );
-      case "calling":
-        return <Calling {...panel} />;
       case "awaiting_advance":
         return <Advance {...panel} />;
       case "shipped":
@@ -261,6 +260,8 @@ function Decide({ order, busy, run }: PanelProps & { order: Order }) {
   const [other, setOther] = useState<Action | null>(null);
   const [note, setNote] = useState("");
   const recommended = order.assessment?.recommended;
+  // When it is the seller's call, no button is highlighted: that would contradict the message.
+  const highlight = order.assessment?.uncertain ? undefined : recommended;
   const options = recommended ? [recommended, ...ACTIONS.filter((a) => a !== recommended)] : ACTIONS;
 
   return (
@@ -270,7 +271,7 @@ function Decide({ order, busy, run }: PanelProps & { order: Order }) {
         {options.map((action) => (
           <Button
             key={action}
-            variant={action === recommended ? "default" : "outline"}
+            variant={action === highlight ? "default" : "outline"}
             className="h-11 gap-2 text-base"
             loading={busy === key("decision", action)}
             disabled={busy !== null}
@@ -327,7 +328,7 @@ function AfterCall({ called, failed, orderId, busy, run }: PanelProps & { called
           text={failed ? `${t("order.tried")} ${t("order.triedCount", { n: Math.max(1, orderId ? callCount(orderId) : 1) })}` : undefined}
         />
       ) : (
-        <Heading title={t("order.callTitle")} text={t("order.callText")} />
+        <Heading title={t("order.decide")} text={t("order.callText")} />
       )}
       <div className="flex flex-col gap-2">
         <Button
@@ -351,25 +352,6 @@ function AfterCall({ called, failed, orderId, busy, run }: PanelProps & { called
         </Button>
       </div>
     </section>
-  );
-}
-
-function Calling({ busy, run }: PanelProps) {
-  const { t } = useT();
-  const [manual, setManual] = useState(false);
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <p role="status" className="text-muted-foreground">
-        {t("order.calling")}
-      </p>
-      {manual ? (
-        <AfterCall called busy={busy} run={run} />
-      ) : (
-        <Button variant="outline" className="h-11" onClick={() => setManual(true)}>
-          {t("call.manual")}
-        </Button>
-      )}
-    </div>
   );
 }
 

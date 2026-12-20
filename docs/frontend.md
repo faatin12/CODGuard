@@ -12,7 +12,8 @@ Duplicate-phone warning is a mockup: `DuplicateWarning` in `order-form.tsx` matc
 "Tried N times" after a failed call is a mockup: `lib/mock-calls.ts` counts calls started from this browser (API only has `latest_call`). Replace with `Order.call_count`.
 375px Bangla check (20 Dec): `/login`, `/orders`, order pages, `/orders/new`, `/dashboard`, `/settings` have no horizontal overflow, and every button, link and tab is at least 44px tall. Not covered: the open call panel (needs a live Retell call) and a real long Bangla address.
 Not built: everything in ux-flows.md section 8.2 that needs a backend change.
-Decisions: the dashboard uses plain HTML bars, like the EV chart, instead of Recharts. `CallPanel` sits outside the status-keyed `OrderActions` so the status change to `calling` does not unmount a live call. The CSV upload uses `fetch` with `FormData` directly because `send` is JSON-only.
+Fixed (19 Dec, merged into the redesign 20 Dec): an order stuck in `calling` no longer dead-ends. When no call is running on the device, `CallPanel` shows "no result yet", "Call again", and the Ship / Ask for advance buttons (the API already accepts a decision while `calling`); if calls are not configured the panel hides and the seller phones the buyer. `OrderView` polls every 3 s while `calling`. The order page and list links keep the list's query string (page and filters), so Back returns to the same view. The dashboard shows the comparison group only once the API's method is `control` (5+ results in each group), and Settings calls a rate "learned" only from `min_n` orders on, because below that the backend uses the default. The Decide buttons highlight no action when the recommendation is "uncertain, your call". `Order.final_action` (top level, also set on control orders) replaces `assessment.final_action` in the UI.
+Decisions: the dashboard uses plain HTML bars, like the EV chart, instead of Recharts. `CallPanel` wraps the status-keyed `OrderActions` as its child, so the status change to `calling` does not unmount a live call; the actions show whenever no call is running on this device. `send` also accepts `FormData`, for the CSV upload.
 
 ### Redesign (20 Dec)
 
@@ -99,7 +100,7 @@ A second button, "Call buyer's phone", uses `mode:"phone"`. Show it only when th
 - Show a Bangla message template with the amount and the shop name, and a Copy button.
 - Show a payment ID field and a Save button. Saving sets the status to `shipped`.
 
-**Until the call panel exists:** pressing Call only records the decision. The page then asks the seller to phone the buyer themselves and choose Ship or Ask for the delivery charge. The page already shows `latest_call.outcome` and the corrected address if they exist, and polls every 3 s while the status is `calling`.
+**After pressing Call:** the decision is recorded (`final_action`) and the call dialog opens. The seller can also phone the buyer themselves and choose Ship or Ask for the delivery charge. The page already shows `latest_call.outcome` and the corrected address if they exist, and polls every 3 s while the status is `calling`.
 
 **Control orders** have `assessment: null`. The page explains that the recommendation is hidden on purpose, and still lets the seller choose an action.
 

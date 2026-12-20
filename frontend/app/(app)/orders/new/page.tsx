@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckIcon, FileSpreadsheetIcon, FormInputIcon, MessageSquareTextIcon, ScanTextIcon, UploadCloudIcon } from "lucide-react";
 import { toast } from "sonner";
+import { useSWRConfig } from "swr";
 import {
   EMPTY_FIELDS,
   OrderForm,
@@ -16,9 +17,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { ApiError, send } from "@/lib/api";
+import { send } from "@/lib/api";
 import { loadDraft, saveDraft } from "@/lib/draft";
-import { useT } from "@/lib/i18n";
+import { useT, type MessageKey } from "@/lib/i18n";
 import { SAMPLES } from "@/lib/samples";
 import { cn } from "@/lib/utils";
 import type { Extracted, Order } from "@/lib/types";
@@ -173,34 +174,36 @@ export default function NewOrderPage() {
   );
 }
 
+type CsvResult = { created: number; errors: { row: number; msg: string }[] };
+
 function CsvUpload() {
   const { t, errorText } = useT();
   const router = useRouter();
+  const { mutate } = useSWRConfig();
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<{ row: number; msg: string }[]>([]);
+  const [result, setResult] = useState<CsvResult | null>(null);
+  const [inputKey, setInputKey] = useState(0);
 
   async function upload(e: React.FormEvent) {
     e.preventDefault();
     if (!file) return;
     setBusy(true);
+    setResult(null);
     try {
       const body = new FormData();
       body.append("file", file);
-      const csrf =
-        document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)?.[1] ?? "";
-      const res = await fetch("/api/orders/import", {
-        method: "POST",
-        body,
-        headers: { "X-CSRFToken": csrf },
-        credentials: "same-origin",
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json)
-        throw new ApiError(res.status, json?.error ?? "server");
-      toast.success(t("new.csvDone", { n: json.created }));
-      setErrors(json.errors);
-      if (json.errors.length === 0) router.push("/orders?review=1");
+      const next = await send<CsvResult>("/api/orders/import", body);
+      mutate((key) => typeof key === "string" && key.startsWith("/api/orders?"));
+      // Drop the file, so the same orders are not created twice by a second press.
+      setFile(null);
+      setInputKey((key) => key + 1);
+      if (next.created > 0 && next.errors.length === 0) {
+        toast.success(t("new.csvDone", { n: next.created }));
+        router.push("/orders");
+      } else {
+        setResult(next); // stays on screen while the seller fixes the file
+      }
     } catch (error) {
       toast.error(errorText(error));
     } finally {
@@ -208,9 +211,26 @@ function CsvUpload() {
     }
   }
 
+  // Validation errors arrive as JSON, {field: [messages]}. Name the fields instead of showing that.
+  function rowText(msg: string) {
+    try {
+      return Object.keys(JSON.parse(msg))
+        .map((name) => {
+          if (name === "phone") return t("field.phoneError");
+          if (name === "price") return t("field.priceError");
+          return `${t(`field.${name}` as MessageKey)}: ${t("field.invalid")}`;
+        })
+        .join(" · ");
+    } catch {
+      return t("field.invalid");
+    }
+  }
+
   return (
     <form onSubmit={upload} className="flex flex-col gap-4">
-      <p className="text-muted-foreground">{t("new.csvHint")}</p>
+      <p id="csv-hint" className="text-muted-foreground">
+        {t("new.csvHint")}
+      </p>
       <Label
         htmlFor="csv"
         className="flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed bg-muted/30 p-6 text-center transition-colors hover:bg-muted/50 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
@@ -220,19 +240,32 @@ function CsvUpload() {
         </span>
         <span className="font-semibold">{file ? file.name : t("new.csvDrop")}</span>
         <span className="text-sm font-normal text-muted-foreground">{file ? t("new.csvChange") : t("new.csvFile")}</span>
-        <input id="csv" type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <input
+          key={inputKey}
+          id="csv"
+          type="file"
+          accept=".csv,text/csv"
+          aria-describedby="csv-hint"
+          className="sr-only"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        />
       </Label>
       <Button type="submit" className="h-11 gap-2 text-base" loading={busy} disabled={!file}>
         {t("new.csvUpload")}
       </Button>
-      {errors.length > 0 && (
-        <Alert className="border-warning/50 bg-warning/15 text-foreground">
-          <AlertDescription>
-            <ul className="flex flex-col gap-1 text-foreground">
-              {errors.map((er) => (
-                <li key={er.row}>{t("new.csvRow", { row: er.row, msg: er.msg })}</li>
-              ))}
-            </ul>
+      {result && (
+        <Alert role="status" className="border-warning/50 bg-warning/15 text-foreground">
+          <AlertDescription className="flex flex-col gap-2 text-foreground">
+            <p className="font-medium">{t("new.csvDone", { n: result.created })}</p>
+            {result.errors.length === 0 ? (
+              <p>{t("new.csvEmpty")}</p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {result.errors.map((er) => (
+                  <li key={er.row}>{t("new.csvRow", { row: er.row, msg: rowText(er.msg) })}</li>
+                ))}
+              </ul>
+            )}
           </AlertDescription>
         </Alert>
       )}

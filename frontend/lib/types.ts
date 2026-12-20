@@ -36,6 +36,8 @@ export type Order = {
   district: string | null;
   thana: string | null;
   is_control: boolean;
+  /** The seller's first choice. Also set for control orders, whose assessment is hidden. */
+  final_action: Action | null;
   /** Always null for control orders. */
   assessment: Assessment | null;
   latest_call: null | {

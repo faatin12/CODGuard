@@ -209,10 +209,12 @@ function ListSkeleton() {
 }
 
 function statusLabel(order: Order, t: ReturnType<typeof useT>["t"]) {
-  return order.status === "assessed" && order.assessment?.final_action === "call" ? t("status.call") : undefined;
+  return order.status === "assessed" && order.final_action === "call" ? t("status.call") : undefined;
 }
 
 function OrdersTable({ orders }: { orders: Order[] }) {
+  const filters = useSearchParams().toString(); // the open order links back to the same page and filters
+  const href = (id: number) => `/orders/${id}${filters && `?${filters}`}`;
   const { t, lang } = useT();
   const router = useRouter();
   return (
@@ -234,10 +236,10 @@ function OrdersTable({ orders }: { orders: Order[] }) {
             {orders.map((order) => {
               const a = order.assessment;
               return (
-                <TableRow key={order.id} className="group cursor-pointer" onClick={() => router.push(`/orders/${order.id}`)}>
+                <TableRow key={order.id} className="group cursor-pointer" onClick={() => router.push(href(order.id))}>
                   <TableCell className="pl-4">
                     <Link
-                      href={`/orders/${order.id}`}
+                      href={href(order.id)}
                       onClick={(e) => e.stopPropagation()}
                       className="flex min-h-11 items-center gap-3 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
@@ -274,7 +276,7 @@ function OrdersTable({ orders }: { orders: Order[] }) {
           return (
             <li key={order.id}>
               <Link
-                href={`/orders/${order.id}`}
+                href={href(order.id)}
                 className="flex flex-col gap-3 rounded-lg border bg-card p-4 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <span className="flex items-start justify-between gap-3">

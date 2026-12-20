@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   ArrowDownIcon,
   ArrowLeftIcon,
@@ -36,6 +36,7 @@ import type { Assessment, Order } from "@/lib/types";
 
 export function OrderView() {
   const { id } = useParams<{ id: string }>();
+  const filters = useSearchParams().toString(); // the list's page and filters, kept for the way back
   const { t } = useT();
   const { mutate: mutateAll } = useSWRConfig();
   const {
@@ -54,9 +55,13 @@ export function OrderView() {
     mutateAll((key) => typeof key === "string" && key.startsWith("/api/orders?"));
   }
 
+  // Keyed by status, so half-filled inputs do not carry over to the next step.
+  const actions = order && <OrderActions key={`${order.id}-${order.status}`} order={order} onChange={changed} />;
+  const callable = order && ((order.status === "assessed" && order.final_action === "call") || order.status === "calling");
+
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/orders" className="-mb-2 flex h-11 w-fit items-center gap-1.5 text-muted-foreground hover:text-foreground">
+      <Link href={filters ? `/orders?${filters}` : "/orders"} className="-mb-2 flex h-11 w-fit items-center gap-1.5 text-muted-foreground hover:text-foreground">
         <ArrowLeftIcon aria-hidden className="size-4" />
         {t("order.back")}
       </Link>
@@ -114,11 +119,13 @@ export function OrderView() {
             </div>
 
             <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
-              {((order.status === "assessed" && order.assessment?.final_action === "call") || order.status === "calling") && (
-                <CallPanel order={order} onChange={changed} />
+              {callable ? (
+                <CallPanel key={order.id} order={order} onChange={changed}>
+                  {actions}
+                </CallPanel>
+              ) : (
+                actions
               )}
-              {/* Keyed by status, so half-filled inputs do not carry over to the next step. */}
-              <OrderActions key={`${order.id}-${order.status}`} order={order} onChange={changed} />
             </aside>
           </div>
         </>
@@ -253,7 +260,7 @@ function Details({ order }: { order: Order }) {
     [<BanknoteIcon key="pf" />, t("order.profit"), taka(order.profit), true],
     [<ClockIcon key="c" />, t("order.created"), dateTime(order.created_at, lang)],
   ];
-  if (order.assessment?.final_action) rows.push([<CircleDotIcon key="f" />, t("order.yourChoice"), t(`action.${order.assessment.final_action}`)]);
+  if (order.final_action) rows.push([<CircleDotIcon key="f" />, t("order.yourChoice"), t(`action.${order.final_action}`)]);
   if (order.advance_payment_id) rows.push([<BanknoteIcon key="adv" />, t("order.paymentId"), order.advance_payment_id, true]);
 
   return (

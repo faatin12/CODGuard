@@ -40,6 +40,7 @@ type Order = {
   product: string; quantity: number; price: number; profit: number; // profit falls back to the seller's default margin
   address_raw: string; district: string | null; thana: string | null;
   is_control: boolean;
+  final_action: Action | null; // the seller's first choice; also set for control orders
   assessment: null | {
     p_return: number; risk_level: "low" | "medium" | "high";
     ev: { ship: number; call: number; advance: number };

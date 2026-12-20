@@ -71,6 +71,7 @@ On macOS/Linux use `.venv/bin/python`. Admin: http://localhost:8000/admin/ (crea
 
 - **Demo login:** `demo@codguard.app` / `12345678`. Set `DEMO_PASSWORD` in `backend/.env` to change it, then run `seed_demo` again (orders are kept). `seed_demo --reset` rebuilds the demo data.
 - **Tests:** `.\.venv\Scripts\python manage.py test`
+- **Startup:** `config/wsgi.py` loads the risk model in a background thread, because the first load takes about 6 s and would otherwise delay the first order after every restart.
 - **Retrain the model:** `.\.venv\Scripts\python -m ml.train` (rewrites `ml/model.joblib` and `ml/EVAL.md`; commit both).
 - With `DEBUG=1`, empty `PHONE_ENC_KEY` / `PHONE_HASH_KEY` fall back to keys derived from `SECRET_KEY`. With `DEBUG=0` the server refuses to start without them.
 

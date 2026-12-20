@@ -45,7 +45,11 @@ export async function send<T>(path: string, body?: unknown, method = "POST") {
   if (!csrfToken()) await request("/api/auth/csrf");
   return request<T>(path, {
     method,
-    headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() ?? "" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: {
+      // For a file upload the browser sets the content type itself, with the boundary.
+      ...(body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      "X-CSRFToken": csrfToken() ?? "",
+    },
+    body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
   });
 }

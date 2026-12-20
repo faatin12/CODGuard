@@ -112,7 +112,8 @@ export default function DashboardPage() {
               </CardHeader>
               <CardContent className="grid grid-cols-2 gap-3">
                 <Compare label={t("dash.withGuard")} value={data.return_rate} tone="good" />
-                {data.control_return_rate === null ? (
+                {/* The API switches to "control" once both groups have 5 results. Fewer say nothing reliable. */}
+                {data.control_return_rate === null || data.est_saved_method !== "control" ? (
                   <p className="grid place-items-center rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">{t("dash.noControl")}</p>
                 ) : (
                   <Compare label={t("dash.control")} value={data.control_return_rate} tone="neutral" />
