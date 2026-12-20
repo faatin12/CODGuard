@@ -132,3 +132,15 @@ Next.js keeps a page mounted after you navigate away (`cacheComponents`), so a f
 ## Pagination
 
 `PaginationBar` (`components/pagination-bar.tsx`) sits under the orders table: "Showing 1–50 of 230", numbered pages (first, last, current ±1, with gaps), previous/next, and a rows-per-page select (10/25/50/100). Page and size live in the query string (`?page=`, `?page_size=`, default 50 is omitted), and any filter or size change goes back to page 1. The backend takes `?page_size=` on `GET /api/orders` (`OrdersPagination`, max 100), so the select is real, not a client-side slice. The bar hides when there are 10 rows or fewer. Known gap: a page past the end (for example a stale link after orders were removed) returns 404 and shows the load-error state.
+
+## Settings page
+
+`/settings` is a settings sidebar plus one view at a time, instead of one long form: **Shop** (name, account email read-only), **Costs** (four ৳ fields with hints), **Risk chances** (four starting probabilities, each with a progress bar toward the `min_n` orders needed before the learned rate replaces it), **Decision rules** (the "your call" band and the comparison share, with a live "X% of new orders skip the recommendation"), **Integrations** (webhook URL and an example request body, both with copy buttons, plus read-only On/Off status for phone calls and demo mode from `/api/auth/me`), **Account** (language, theme and sign out). On phones the sidebar becomes a horizontally scrolling tab strip.
+
+Decisions: one form and one sticky save bar for all sections (the API is one PATCH, and a save bar per section would let half the page go stale). Every panel stays mounted and inactive ones use `hidden`, so values and validation survive switching. The form is `noValidate`: on save we find the first `:invalid` field, open its section and show the browser message there, because the browser cannot show a bubble on a hidden input. A dot on a nav item marks unsaved changes in that section, and Discard resets them. The open section is kept in the URL hash (`/settings#integrations`). Language and theme are device preferences (localStorage), not seller settings, so they are not part of the save. Not built, because the backend has no endpoint: changing the account email or password, regenerating the webhook token, deleting the account.
+
+## Integrations page (mock)
+
+`/integrations` (sidebar, Account group) lists setup guides: Shopify, WooCommerce, Google Sheets (Zapier/Make), Custom API (curl/Node/Python) and Facebook/WhatsApp (paste on New order). Guide content is static data in `lib/integration-guides.ts`, with `{en, bn}` pairs picked by the current language, and the seller's real webhook URL is substituted for `{url}` in snippets.
+
+Decisions: every guide is badged "Preview" because only the generic webhook (`POST /api/hooks/orders/<token>`) exists in the backend. The Shopify Flow, WooCommerce adapter and Zapier steps are unverified against those platforms, and no native connectors are built. Guide text lives in a data file, not `messages/*.json`, to avoid ~100 keys for content that will be replaced when real connectors land.

@@ -11,6 +11,7 @@ import {
   ListIcon,
   LogOutIcon,
   MoonIcon,
+  PlugZapIcon,
   PlusIcon,
   SettingsIcon,
   SunIcon,
@@ -76,7 +77,8 @@ const GROUPS: { label: MessageKey; items: Item[]; pinBottom?: boolean }[] = [
   {
     label: "nav.account",
     pinBottom: true,
-    items: [{ href: "/settings", label: "nav.settings", icon: SettingsIcon, chip: "bg-rose-500/15 text-rose-400", active: (p) => p === "/settings" }],
+    items: [
+      { href: "/integrations", label: "nav.integrations", icon: PlugZapIcon, chip: "bg-cyan-500/15 text-cyan-400", active: (p) => p === "/integrations" },{ href: "/settings", label: "nav.settings", icon: SettingsIcon, chip: "bg-rose-500/15 text-rose-400", active: (p) => p === "/settings" }],
   },
 ];
 

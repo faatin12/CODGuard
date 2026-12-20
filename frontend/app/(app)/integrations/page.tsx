@@ -1,0 +1,135 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { CheckIcon, ClockIcon, CopyIcon } from "lucide-react";
+import { toast } from "sonner";
+import useSWR from "swr";
+import { PageHeader } from "@/components/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { GUIDES, type Guide } from "@/lib/integration-guides";
+import { get } from "@/lib/api";
+import { useT } from "@/lib/i18n";
+import type { FullSettings } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+export default function IntegrationsPage() {
+  const { t, lang } = useT();
+  const { data } = useSWR<FullSettings>("/api/seller/settings", get);
+  const [id, setId] = useState(GUIDES[0].id);
+  const guide = GUIDES.find((g) => g.id === id) ?? GUIDES[0];
+  const url = data ? `${window.location.origin}/api/hooks/orders/${data.webhook_token}` : "https://…/api/hooks/orders/<token>";
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={t("integrations.title")}
+        description={t("integrations.text")}
+        actions={
+          <Button variant="outline" className="h-11" render={<Link href="/settings#integrations" />}>
+            {t("integrations.myUrl")}
+          </Button>
+        }
+      />
+
+      <div className="grid gap-6 lg:grid-cols-[17rem_1fr]">
+        <nav aria-label={t("integrations.title")} className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+          {GUIDES.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              aria-current={g.id === id ? "true" : undefined}
+              onClick={() => setId(g.id)}
+              className={cn(
+                "flex shrink-0 items-center gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-muted lg:shrink",
+                g.id === id && "border-primary bg-primary/5",
+              )}
+            >
+              <span className={cn("grid size-9 shrink-0 place-items-center rounded-md text-sm font-semibold", g.chip)}>{g.name[0]}</span>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">{g.name}</span>
+                <span className="block truncate text-xs text-muted-foreground">{g.tag[lang]}</span>
+              </span>
+            </button>
+          ))}
+        </nav>
+
+        <GuideView key={guide.id} guide={guide} url={url} />
+      </div>
+    </div>
+  );
+}
+
+function GuideView({ guide, url }: { guide: Guide; url: string }) {
+  const { t, lang } = useT();
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <Card>
+        <CardContent className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold">{guide.name}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{guide.summary[lang]}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="gap-1">
+              <ClockIcon aria-hidden className="size-3" />
+              {t("integrations.minutes", { n: String(guide.minutes) })}
+            </Badge>
+            <Badge variant="secondary">{t("integrations.preview")}</Badge>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent>
+          <ol className="flex flex-col gap-5">
+            {guide.steps.map((s, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="num grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-medium text-primary">{i + 1}</span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-medium">{s.title[lang]}</h3>
+                  <p className="mt-0.5 text-sm text-muted-foreground">{s.text[lang]}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
+
+      {guide.snippets?.map((s) => <Snippet key={s.label} label={s.label} code={s.code.replaceAll("{url}", url)} />)}
+    </div>
+  );
+}
+
+function Snippet({ label, code }: { label: string; code: string }) {
+  const { t } = useT();
+  const [done, setDone] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast.success(t("common.copied"));
+      setDone(true);
+      setTimeout(() => setDone(false), 2000);
+    } catch {
+      toast.error(t("common.copyFailed"));
+    }
+  }
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-sm font-medium">{label}</h3>
+          <Button type="button" variant="outline" className="h-11 gap-2" onClick={copy}>
+            {done ? <CheckIcon aria-hidden className="text-primary" /> : <CopyIcon aria-hidden />}
+            {done ? t("common.copied") : t("common.copy")}
+          </Button>
+        </div>
+        <pre className="num overflow-x-auto rounded-md border bg-muted/50 p-4 text-sm leading-relaxed" tabIndex={0} lang="en">
+          <code>{code}</code>
+        </pre>
+      </CardContent>
+    </Card>
+  );
+}
