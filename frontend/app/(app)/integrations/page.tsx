@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckIcon, ClockIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, ClockIcon, CodeXmlIcon, CopyIcon } from "lucide-react";
 import { toast } from "sonner";
 import useSWR from "swr";
 import { PageHeader } from "@/components/page-header";
@@ -47,7 +47,7 @@ export default function IntegrationsPage() {
                 g.id === id && "border-primary bg-primary/5",
               )}
             >
-              <span className={cn("grid size-9 shrink-0 place-items-center rounded-md text-sm font-semibold", g.chip)}>{g.name[0]}</span>
+              <Logo guide={g} />
               <span className="min-w-0">
                 <span className="block text-sm font-medium">{g.name}</span>
                 <span className="block truncate text-xs text-muted-foreground">{g.tag[lang]}</span>
@@ -62,15 +62,33 @@ export default function IntegrationsPage() {
   );
 }
 
+function Logo({ guide, size = "size-9" }: { guide: Guide; size?: string }) {
+  return (
+    <span className={cn("flex shrink-0 items-center justify-center gap-1 rounded-md border bg-white", size, guide.logos && guide.logos.length > 1 && "w-auto px-2")}>
+      {guide.logos ? (
+        guide.logos.map((l) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={l} src={`/integrations/${l}.svg`} alt="" className="size-5" />
+        ))
+      ) : (
+        <CodeXmlIcon aria-hidden className="size-5 text-neutral-700" />
+      )}
+    </span>
+  );
+}
+
 function GuideView({ guide, url }: { guide: Guide; url: string }) {
   const { t, lang } = useT();
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <Card>
         <CardContent className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold">{guide.name}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{guide.summary[lang]}</p>
+          <div className="flex min-w-0 items-start gap-3">
+            <Logo guide={guide} size="size-11" />
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold">{guide.name}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{guide.summary[lang]}</p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="gap-1">

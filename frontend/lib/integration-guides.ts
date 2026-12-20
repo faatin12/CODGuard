@@ -6,7 +6,7 @@ export type Guide = {
   tag: L;
   summary: L;
   minutes: number;
-  chip: string; // tinted icon chip classes
+  logos?: string[]; // files in /public/integrations; none = generic icon
   steps: { title: L; text: L }[];
   snippets?: { label: string; lang: string; code: string }[];
 };
@@ -23,11 +23,11 @@ const BODY = `{
 export const GUIDES: Guide[] = [
   {
     id: "shopify",
+    logos: ["shopify"],
     name: "Shopify",
     tag: { en: "Store builder", bn: "স্টোর বিল্ডার" },
     summary: { en: "Send every new COD order from Shopify to CODGuard automatically.", bn: "Shopify-র প্রতিটি নতুন COD অর্ডার নিজে থেকেই CODGuard-এ পাঠান।" },
     minutes: 10,
-    chip: "bg-emerald-500/15 text-emerald-500",
     steps: [
       { title: { en: "Open Shopify Flow", bn: "Shopify Flow খুলুন" }, text: { en: "In your Shopify admin go to Apps → Flow → Create workflow.", bn: "Shopify অ্যাডমিন থেকে Apps → Flow → Create workflow-এ যান।" } },
       { title: { en: "Pick the trigger", bn: "ট্রিগার বেছে নিন" }, text: { en: "Choose “Order created”, then add a condition: payment gateway is “Cash on Delivery”.", bn: "“Order created” বেছে নিন, তারপর শর্ত দিন: পেমেন্ট গেটওয়ে “Cash on Delivery”।" } },
@@ -38,11 +38,11 @@ export const GUIDES: Guide[] = [
   },
   {
     id: "woocommerce",
+    logos: ["woocommerce"],
     name: "WooCommerce",
     tag: { en: "WordPress plugin", bn: "WordPress প্লাগইন" },
     summary: { en: "Use a built-in WooCommerce webhook; no plugin to install.", bn: "WooCommerce-এর নিজস্ব ওয়েবহুক ব্যবহার করুন; আলাদা প্লাগইন লাগবে না।" },
     minutes: 5,
-    chip: "bg-violet-500/15 text-violet-500",
     steps: [
       { title: { en: "Open Webhooks", bn: "Webhooks খুলুন" }, text: { en: "WooCommerce → Settings → Advanced → Webhooks → Add webhook.", bn: "WooCommerce → Settings → Advanced → Webhooks → Add webhook।" } },
       { title: { en: "Set topic and URL", bn: "টপিক ও URL দিন" }, text: { en: "Topic “Order created”, status Active, delivery URL = your webhook URL.", bn: "টপিক “Order created”, স্ট্যাটাস Active, ডেলিভারি URL = আপনার ওয়েবহুক URL।" } },
@@ -72,11 +72,11 @@ export const GUIDES: Guide[] = [
   },
   {
     id: "sheets",
+    logos: ["googlesheets"],
     name: "Google Sheets",
     tag: { en: "No-code via Zapier / Make", bn: "Zapier / Make দিয়ে, কোড ছাড়া" },
     summary: { en: "Orders typed into a sheet or form go to CODGuard on their own.", bn: "শিট বা ফর্মে তোলা অর্ডার নিজে থেকেই CODGuard-এ যায়।" },
     minutes: 8,
-    chip: "bg-sky-500/15 text-sky-500",
     steps: [
       { title: { en: "Create the automation", bn: "অটোমেশন বানান" }, text: { en: "In Zapier or Make, trigger on “New spreadsheet row” in your orders sheet.", bn: "Zapier বা Make-এ আপনার অর্ডার শিটের “New spreadsheet row” কে ট্রিগার করুন।" } },
       { title: { en: "Add a Webhooks (POST) step", bn: "Webhooks (POST) ধাপ যোগ করুন" }, text: { en: "Paste your webhook URL, payload type JSON, and map each column to the fields below.", bn: "আপনার ওয়েবহুক URL বসান, পেলোড টাইপ JSON দিন এবং প্রতিটি কলাম নিচের ফিল্ডে মেলান।" } },
@@ -90,7 +90,6 @@ export const GUIDES: Guide[] = [
     tag: { en: "Any website or app", bn: "যেকোনো ওয়েবসাইট বা অ্যাপ" },
     summary: { en: "One HTTP request from your own code. Works with any stack.", bn: "নিজের কোড থেকে একটি HTTP রিকোয়েস্ট। যেকোনো স্ট্যাকে চলে।" },
     minutes: 3,
-    chip: "bg-amber-500/15 text-amber-500",
     steps: [
       { title: { en: "Send a POST", bn: "একটি POST পাঠান" }, text: { en: "POST JSON to your webhook URL whenever a COD order is placed. No auth header is needed; the token is in the URL.", bn: "COD অর্ডার হলেই আপনার ওয়েবহুক URL-এ JSON দিয়ে POST করুন। আলাদা auth হেডার লাগে না; টোকেন URL-এই আছে।" } },
       { title: { en: "Keep the URL secret", bn: "URL গোপন রাখুন" }, text: { en: "Anyone with the URL can add orders. Call it from your server, not from browser code.", bn: "URL যার কাছে আছে সে-ই অর্ডার যোগ করতে পারবে। সার্ভার থেকে কল করুন, ব্রাউজার কোড থেকে নয়।" } },
@@ -132,11 +131,11 @@ requests.post("{url}", json={
   },
   {
     id: "facebook",
+    logos: ["facebook", "whatsapp"],
     name: "Facebook & WhatsApp",
     tag: { en: "Manual orders", bn: "ম্যানুয়াল অর্ডার" },
     summary: { en: "Orders that arrive in chat. Paste the message and let CODGuard read it.", bn: "চ্যাটে আসা অর্ডার। মেসেজ পেস্ট করুন, CODGuard পড়ে নেবে।" },
     minutes: 1,
-    chip: "bg-rose-500/15 text-rose-500",
     steps: [
       { title: { en: "Copy the chat", bn: "চ্যাট কপি করুন" }, text: { en: "Copy the buyer’s message with their name, phone and address.", bn: "ক্রেতার নাম, ফোন ও ঠিকানাসহ মেসেজটি কপি করুন।" } },
       { title: { en: "Paste on New order", bn: "নতুন অর্ডারে পেস্ট করুন" }, text: { en: "Open New order, paste the text and CODGuard fills the fields for you to check.", bn: "নতুন অর্ডার খুলে লেখাটি পেস্ট করুন; CODGuard ফিল্ডগুলো ভরে দেবে, আপনি শুধু দেখে নেবেন।" } },
