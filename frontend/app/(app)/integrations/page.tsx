@@ -28,7 +28,7 @@ export default function IntegrationsPage() {
         title={t("integrations.title")}
         description={t("integrations.text")}
         actions={
-          <Button variant="outline" className="h-11" render={<Link href="/settings#integrations" />}>
+          <Button variant="outline" className="h-11" nativeButton={false} render={<Link href="/settings#integrations" />}>
             {t("integrations.myUrl")}
           </Button>
         }
