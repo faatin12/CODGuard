@@ -214,7 +214,7 @@
   "order.fixOutcome": "Tapped the wrong one? Change to {status}",
   "nav.workspace": "Workspace",
   "nav.review": "Review queue",
-  "nav.insights": "Insights",
+  "nav.insights": "Overview",
   "nav.account": "Account",
   "nav.toggle": "Toggle sidebar",
   "theme.light": "Switch to light theme",

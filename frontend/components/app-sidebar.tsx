@@ -53,12 +53,16 @@ type Item = { href: string; label: MessageKey; icon: LucideIcon; chip: string; a
 const ORDERS_ACTIVE = (p: string, review: boolean) =>
   !review && (p === "/orders" || (p.startsWith("/orders/") && p !== "/orders/new"));
 
-const GROUPS: { label: MessageKey; items: Item[] }[] = [
+// Overview first, then the daily work (list, its review queue, add), then Settings pinned to the bottom.
+const GROUPS: { label: MessageKey; items: Item[]; pinBottom?: boolean }[] = [
+  {
+    label: "nav.insights",
+    items: [{ href: "/dashboard", label: "nav.dashboard", icon: LayoutDashboardIcon, chip: "bg-violet-500/15 text-violet-400", active: (p) => p === "/dashboard" }],
+  },
   {
     label: "nav.workspace",
     items: [
       { href: "/orders", label: "nav.orders", icon: ListIcon, chip: "bg-emerald-500/15 text-emerald-400", active: ORDERS_ACTIVE },
-      { href: "/orders/new", label: "nav.new", icon: PlusIcon, chip: "bg-sky-500/15 text-sky-400", active: (p) => p === "/orders/new" },
       {
         href: "/orders?review=1",
         label: "nav.review",
@@ -66,14 +70,12 @@ const GROUPS: { label: MessageKey; items: Item[] }[] = [
         chip: "bg-amber-500/15 text-amber-400",
         active: (p, review) => p === "/orders" && review,
       },
+      { href: "/orders/new", label: "nav.new", icon: PlusIcon, chip: "bg-sky-500/15 text-sky-400", active: (p) => p === "/orders/new" },
     ],
   },
   {
-    label: "nav.insights",
-    items: [{ href: "/dashboard", label: "nav.dashboard", icon: LayoutDashboardIcon, chip: "bg-violet-500/15 text-violet-400", active: (p) => p === "/dashboard" }],
-  },
-  {
     label: "nav.account",
+    pinBottom: true,
     items: [{ href: "/settings", label: "nav.settings", icon: SettingsIcon, chip: "bg-rose-500/15 text-rose-400", active: (p) => p === "/settings" }],
   },
 ];
@@ -126,7 +128,7 @@ export function AppSidebar() {
 
       <SidebarContent className="relative px-1">
         {GROUPS.map((group) => (
-          <SidebarGroup key={group.label}>
+          <SidebarGroup key={group.label} className={cn(group.pinBottom && "mt-auto")}>
             <SidebarGroupLabel className="text-[0.65rem] font-medium text-sidebar-foreground/50">
               {t(group.label)}
             </SidebarGroupLabel>
