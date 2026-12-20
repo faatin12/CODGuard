@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { LogOutIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -28,9 +29,12 @@ export function AppHeader() {
   return (
     <header className="border-b">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-1 px-4">
-        <Link href="/orders" className="mr-auto flex min-w-0 flex-col rounded-sm">
+        <Link href="/orders" className="mr-auto flex min-h-11 min-w-0 items-center gap-2 rounded-sm">
+          <Image src="/logo.png" alt="" width={36} height={36} priority />
+          <span className="flex min-w-0 flex-col">
           <span className="text-lg leading-tight font-bold text-primary">CODGuard</span>
           <span className="min-h-4 truncate text-xs text-muted-foreground">{me?.seller?.shop_name}</span>
+          </span>
         </Link>
         <LangToggle />
 

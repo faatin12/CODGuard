@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LangToggle } from "@/components/lang-toggle";
@@ -38,7 +39,8 @@ export default function LoginPage() {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-10">
       <div>
-        <p className="text-3xl font-bold text-primary">CODGuard</p>
+        <Image src="/logo.png" alt="" width={64} height={64} priority />
+        <p className="mt-2 text-3xl font-bold text-primary">CODGuard</p>
         <p className="mt-1 text-muted-foreground">{t("app.tagline")}</p>
       </div>
       <form
