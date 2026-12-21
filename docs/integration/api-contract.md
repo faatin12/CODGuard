@@ -1,5 +1,7 @@
 # API Contract
 
+Browsable version: Swagger UI from [`api-docs/openapi.yaml`](../../api-docs/openapi.yaml), see [api-docs.md](api-docs.md). Update both when an endpoint changes.
+
 All endpoints are under `/api/`, **without a trailing slash**. JSON. Session auth with CSRF, except the two webhooks. Stored phones are always masked in responses (`01X****678`); only `orders/extract` echoes the phone the seller just pasted.
 
 - Not logged in → `401`. Validation error → `400` with DRF's `{field: [messages]}`. Action not allowed in the order's current state → `409 {"error": "<code>"}` (`order_closed`, `order_not_callable`, `order_cancelled`, `phone_calls_disabled`, ...).
@@ -20,6 +22,7 @@ All endpoints are under `/api/`, **without a trailing slash**. JSON. Session aut
 | POST | `seller/webhook/rotate` | — | `{webhook_token}` (immediately invalidates the old URL) |
 | POST | `buyers/{id}/block` | `{blocked: bool}` | `{id, blocked_by_seller}` (seller-scoped warning flag only; never blocks orders) |
 | POST | `orders/extract` | `{text}` | `Extracted` (nothing saved) |
+| GET | `orders/duplicate?phone=` | — | `{duplicate_of: null \| {id, status, created_at}}` (newest open order for the same seller and phone) |
 | POST | `orders/extract-image` | multipart `image` (PNG/JPG/WebP, max 4 MB) | `{text}`: the transcribed chat, nothing saved. The frontend then sends `text` to `orders/extract`. Not an image → `400`; AI not configured (no `OPENROUTER_API_KEY`/model) → `503 {"error": "ai_not_configured"}`; nothing readable → `422 {"error": "transcribe_failed"}`; 30 per hour per seller → `429` |
 | POST | `orders` | `{name, phone, address, product, price, profit?, quantity?, raw_text?}` | `Order` (201). Source is `paste` when `raw_text` is given, else `form`. |
 | POST | `orders/import` | multipart `file`: CSV with header `name,phone,address,product,price[,profit,quantity]`, max 500 rows | `{created, errors:[{row, msg}]}` (row 1 = header) |
