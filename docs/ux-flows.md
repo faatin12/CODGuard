@@ -632,7 +632,7 @@ CODGuard never blocks a buyer (overview.md). Design:
 | Mic denied | SDK error | O5 | Try again / phone yourself |
 | Call fails to connect or drops | SDK `error` event | Panel state "Call failed" + **Try again** | Try again / phone yourself |
 | Buyer does not answer / unclear | `latest_call.outcome` = `no_answer` / `unclear` | Outcome text, status back to `assessed` | **Call again**, Advance, Ship, Cancel (6.2) |
-| Webhook never arrives | 2s poll for 30s with no `outcome` | "No result yet." + **Check again** / **Phone the buyer yourself** | Seller continues without it |
+| Webhook never arrives (on localhost it cannot; the API then asks Retell itself, see integration/README.md) | 2s poll for 30s with no `outcome` | "No result yet." + **Check again** / **Phone the buyer yourself** | Seller continues without it |
 | Status stuck in `calling` | Poll ends, `status` still `calling` | Same as above | Needs API (section 8): decision allowed from `calling`, or webhook resets the status on failure |
 
 Always keep the seller on the same page and never lose the recommendation view.

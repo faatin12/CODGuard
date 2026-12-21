@@ -51,7 +51,7 @@ Assessment (1:1 Order, rewritten when re-assessed)
 CallAttempt
   order FK
   retell_call_id
-  mode                     web | phone
+  mode                     web | phone | chat   (chat = text demo played by OpenRouter, retell_call_id chat-<uuid>)
   status                   created | ongoing | ended | failed
   outcome                  confirmed | cancelled | wrong_address | no_answer | unclear
   corrected_address
