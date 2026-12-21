@@ -1,26 +1,30 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronRightIcon, FilterXIcon, InboxIcon, PlusIcon, SearchXIcon } from "lucide-react";
-import useSWR from "swr";
+import { ChevronRightIcon, FileSpreadsheetIcon, FilterXIcon, InboxIcon, PlusIcon, SearchXIcon, UploadCloudIcon } from "lucide-react";
+import { toast } from "sonner";
+import useSWR, { useSWRConfig } from "swr";
 import { LoadError } from "@/components/load-error";
 import { PageHeader } from "@/components/page-header";
 import { PAGE_SIZES, PaginationBar } from "@/components/pagination-bar";
 import { RiskBadge } from "@/components/risk-badge";
 import { StatusBadge } from "@/components/status-badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { get } from "@/lib/api";
+import { get, send } from "@/lib/api";
 import { dateTime, taka } from "@/lib/format";
 import { useT } from "@/lib/i18n";
-import { applyLocalStatus } from "@/lib/mock-status";
 import type { Order, Page } from "@/lib/types";
 
 type Filter = "all" | "review";
@@ -45,10 +49,11 @@ function Orders() {
   const filter: Filter = params.get("review") === "1" ? "review" : "all";
   const status = params.get("status") ?? "";
   const recommended = params.get("recommended") ?? "";
+  const overridden = params.get("overridden") === "1";
   const page = Number(params.get("page")) || 1;
   const sizeParam = Number(params.get("page_size"));
   const pageSize = (PAGE_SIZES as readonly number[]).includes(sizeParam) ? sizeParam : 50;
-  const filtered = Boolean(status || recommended || filter === "review");
+  const filtered = Boolean(status || recommended || overridden || filter === "review");
 
   // Any filter change goes back to page 1; paging itself keeps the page.
   function setParams(changes: Record<string, string>, keepPage = false) {
@@ -60,7 +65,7 @@ function Orders() {
     router.replace(`${path}?${next}`);
   }
   const { data, error, isLoading, mutate } = useSWR<Page<Order>>(
-    `/api/orders?page=${page}&page_size=${pageSize}${filter === "review" ? "&review=1" : ""}${status ? `&status=${status}` : ""}${recommended ? `&recommended=${recommended}` : ""}`,
+    `/api/orders?page=${page}&page_size=${pageSize}${filter === "review" ? "&review=1" : ""}${overridden ? "&overridden=1" : ""}${status ? `&status=${status}` : ""}${recommended ? `&recommended=${recommended}` : ""}`,
     get,
   );
 
@@ -80,10 +85,13 @@ function Orders() {
         }
         description={t("orders.subtitle")}
         actions={
-          <Link href="/orders/new" className={buttonVariants({ className: "h-11 gap-1.5 px-4" })}>
-            <PlusIcon aria-hidden />
-            {t("nav.new")}
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <OutcomesCsvDialog />
+            <Link href="/orders/new" className={buttonVariants({ className: "h-11 gap-1.5 px-4" })}>
+              <PlusIcon aria-hidden />
+              {t("nav.new")}
+            </Link>
+          </div>
         }
       />
 
@@ -131,6 +139,7 @@ function Orders() {
               ))}
             </SelectContent>
           </Select>
+          {overridden && <Badge variant="secondary">{t("orders.overridden")}</Badge>}
           {filtered && (
             <Button variant="ghost" className="h-11 gap-1.5" onClick={() => router.replace(path)}>
               <FilterXIcon aria-hidden />
@@ -167,7 +176,7 @@ function Orders() {
           </EmptyContent>
         </Empty>
       )}
-      {data && data.count > 0 && <OrdersTable orders={data.results.map(applyLocalStatus)} />}
+      {data && data.count > 0 && <OrdersTable orders={data.results} />}
       {data && (
         <PaginationBar
           page={page}
@@ -302,5 +311,93 @@ function OrdersTable({ orders }: { orders: Order[] }) {
         })}
       </ul>
     </>
+  );
+}
+
+type OutcomesResult = { updated: number; errors: { row: number; msg: string }[] };
+
+function OutcomesCsvDialog() {
+  const { t, errorText } = useT();
+  const { mutate } = useSWRConfig();
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<OutcomesResult | null>(null);
+  const [inputKey, setInputKey] = useState(0);
+
+  async function upload(e: React.FormEvent) {
+    e.preventDefault();
+    if (!file) return;
+    setBusy(true);
+    setResult(null);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const next = await send<OutcomesResult>("/api/orders/outcomes/import", body);
+      mutate((key) => typeof key === "string" && (key.startsWith("/api/orders") || key.startsWith("/api/reports/")));
+      setFile(null);
+      setInputKey((k) => k + 1);
+      if (next.updated > 0 && next.errors.length === 0) {
+        toast.success(t("orders.outcomesDone", { n: next.updated }));
+        setOpen(false);
+      } else {
+        setResult(next);
+      }
+    } catch (error) {
+      toast.error(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
+      <DialogTrigger render={<Button variant="outline" className="h-11 gap-1.5" />}>
+        <FileSpreadsheetIcon aria-hidden />
+        {t("orders.outcomesImport")}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t("orders.outcomesImport")}</DialogTitle>
+          <DialogDescription>{t("orders.outcomesHint")}</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={upload} className="flex flex-col gap-4">
+          <Label
+            htmlFor="outcomes-csv"
+            className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed bg-muted/30 p-4 text-center hover:bg-muted/50"
+          >
+            <UploadCloudIcon aria-hidden className="size-6 text-muted-foreground" />
+            <span className="font-medium">{file ? file.name : t("new.csvDrop")}</span>
+            <input
+              key={inputKey}
+              id="outcomes-csv"
+              type="file"
+              accept=".csv,text/csv"
+              className="sr-only"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+          </Label>
+          <Button type="submit" className="h-11" loading={busy} disabled={!file}>
+            {t("orders.outcomesUpload")}
+          </Button>
+          {result && (
+            <Alert role="status" className="border-warning/50 bg-warning/15 text-foreground">
+              <AlertDescription className="flex flex-col gap-1 text-foreground">
+                <p className="font-medium">{t("orders.outcomesDone", { n: result.updated })}</p>
+                {result.errors.length === 0 ? (
+                  <p>{t("orders.outcomesEmpty")}</p>
+                ) : (
+                  <ul className="flex flex-col gap-1 text-sm">
+                    {result.errors.map((er) => (
+                      <li key={er.row}>{t("orders.outcomesRow", { row: er.row, msg: er.msg })}</li>
+                    ))}
+                  </ul>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

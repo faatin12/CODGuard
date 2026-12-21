@@ -348,5 +348,19 @@
   "integrations.myUrl": "আমার ওয়েবহুক URL",
   "integrations.minutes": "~{n} মিনিট",
   "integrations.preview": "প্রিভিউ",
-  "nav.security": "নিরাপত্তা"
+  "nav.security": "নিরাপত্তা",
+  "order.repeatReturnsTitle": "একাধিক ফেরতের সতর্কতা",
+  "order.repeatReturnsText": "এই ক্রেতার আগের {total}টি অর্ডারের মধ্যে {returns}টি ফেরত এসেছে।",
+  "order.blockedTitle": "আপনি এই ক্রেতাকে ব্লক হিসেবে চিহ্নিত করেছেন",
+  "order.blockedText": "এই চিহ্ন শুধু আপনিই দেখেন। তবুও সিদ্ধান্ত আপনার।",
+  "order.blockBuyer": "ক্রেতাকে ব্লক চিহ্নিত করুন",
+  "order.unblockBuyer": "ব্লক চিহ্ন সরান",
+  "order.buyerCancelledText": "কলে ক্রেতা অর্ডার বাতিল করতে বলেছেন।",
+  "orders.overridden": "শুধু পরিবর্তন করা সিদ্ধান্ত",
+  "orders.outcomesImport": "ফলাফল CSV আপলোড",
+  "orders.outcomesHint": "কলাম: order_id, outcome (delivered বা returned), phone_last3 (ঐচ্ছিক)।",
+  "orders.outcomesUpload": "আপলোড করুন",
+  "orders.outcomesDone": "{n}টি অর্ডার হালনাগাদ হয়েছে",
+  "orders.outcomesRow": "সারি {row}: {msg}",
+  "orders.outcomesEmpty": "কোনো ফলাফল হালনাগাদ হয়নি।"
 }

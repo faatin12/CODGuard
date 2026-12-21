@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { HistoryIcon, KeyRoundIcon, LaptopIcon, LockIcon, MonitorSmartphoneIcon, ShieldCheckIcon, SmartphoneIcon, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
+import { useSWRConfig } from "swr";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,10 +11,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ApiError, send } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-// Mock page: the backend has no password-change, 2FA, session or token-rotation endpoints yet.
+// Two-step verification, devices and activity log are still preview-only.
+// Password change and webhook token rotation call real backend endpoints.
 const SESSIONS = [
   { id: 1, device: "Chrome · Linux", place: "Dhaka, BD", when: { en: "Active now", bn: "এখন সক্রিয়" }, current: true, mobile: false },
   { id: 2, device: "Safari · iPhone", place: "Dhaka, BD", when: { en: "2 hours ago", bn: "২ ঘণ্টা আগে" }, current: false, mobile: true },
@@ -26,31 +29,72 @@ const ACTIVITY = [
 ];
 
 export default function SecurityPage() {
-  const { lang } = useT();
+  const { lang, errorText } = useT();
+  const { mutate } = useSWRConfig();
   const tx = (en: string, bn: string) => (lang === "bn" ? bn : en);
   const preview = () => toast.info(tx("Preview only. Nothing was changed.", "এটি প্রিভিউ। কিছু পরিবর্তন হয়নি।"));
   const [twoFa, setTwoFa] = useState(false);
   const [sessions, setSessions] = useState(SESSIONS);
   const [rotate, setRotate] = useState(false);
+  const [rotating, setRotating] = useState(false);
+  const [savingPw, setSavingPw] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
   const [tab, setTab] = useState("password");
-  const TABS: { id: string; icon: LucideIcon; label: string }[] = [
+  const TABS: { id: string; icon: LucideIcon; label: string; preview?: boolean }[] = [
     { id: "password", icon: LockIcon, label: tx("Password", "পাসওয়ার্ড") },
-    { id: "twofa", icon: ShieldCheckIcon, label: tx("Two-step", "টু-স্টেপ") },
-    { id: "devices", icon: MonitorSmartphoneIcon, label: tx("Devices", "ডিভাইস") },
     { id: "token", icon: KeyRoundIcon, label: tx("Webhook token", "ওয়েবহুক টোকেন") },
-    { id: "activity", icon: HistoryIcon, label: tx("Activity", "অ্যাক্টিভিটি") },
+    { id: "twofa", icon: ShieldCheckIcon, label: tx("Two-step", "টু-স্টেপ"), preview: true },
+    { id: "devices", icon: MonitorSmartphoneIcon, label: tx("Devices", "ডিভাইস"), preview: true },
+    { id: "activity", icon: HistoryIcon, label: tx("Activity", "অ্যাক্টিভিটি"), preview: true },
   ];
   const [pw, setPw] = useState({ cur: "", next: "", again: "" });
   const mismatch = pw.again !== "" && pw.next !== pw.again;
   const short = pw.next !== "" && pw.next.length < 8;
   const ready = pw.cur !== "" && pw.next.length >= 8 && pw.next === pw.again;
 
+  async function updatePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingPw(true);
+    setPwError(null);
+    try {
+      await send("/api/auth/password", { current_password: pw.cur, new_password: pw.next });
+      setPw({ cur: "", next: "", again: "" });
+      toast.success(tx("Password updated.", "পাসওয়ার্ড বদলানো হয়েছে।"));
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "invalid_credentials") {
+        setPwError(tx("Current password is wrong.", "বর্তমান পাসওয়ার্ড ঠিক নেই।"));
+      } else if (error instanceof ApiError && error.fields.new_password?.length) {
+        setPwError(error.fields.new_password.join(" "));
+      } else {
+        toast.error(errorText(error));
+      }
+    } finally {
+      setSavingPw(false);
+    }
+  }
+
+  async function rotateToken() {
+    setRotating(true);
+    try {
+      await send<{ webhook_token: string }>("/api/seller/webhook/rotate");
+      await mutate("/api/seller/settings");
+      setRotate(false);
+      toast.success(tx("New webhook token created. Update your store URL.", "নতুন ওয়েবহুক টোকেন তৈরি হয়েছে। স্টোরের URL আপডেট করুন।"));
+    } catch (error) {
+      toast.error(errorText(error));
+    } finally {
+      setRotating(false);
+    }
+  }
+
+  const isPreviewTab = TABS.find((x) => x.id === tab)?.preview;
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title={tx("Security", "নিরাপত্তা")}
         description={tx("Protect your account and the webhook that feeds it orders.", "আপনার অ্যাকাউন্ট এবং অর্ডার আসার ওয়েবহুক সুরক্ষিত রাখুন।")}
-        actions={<Badge variant="secondary">{tx("Preview", "প্রিভিউ")}</Badge>}
+        actions={isPreviewTab ? <Badge variant="secondary">{tx("Preview", "প্রিভিউ")}</Badge> : undefined}
       />
 
       <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,44rem)]">
@@ -65,24 +109,22 @@ export default function SecurityPage() {
             >
               <x.icon aria-hidden className="size-4" />
               {x.label}
+              {x.preview && (
+                <Badge variant="outline" className="ml-auto text-[10px] font-normal">
+                  {tx("Preview", "প্রিভিউ")}
+                </Badge>
+              )}
             </button>
           ))}
         </nav>
         <div className="min-w-0">
       <Section id="password" tab={tab} title={tx("Password", "পাসওয়ার্ড")} text={tx("Use at least 8 characters you don’t use anywhere else.", "কমপক্ষে ৮ অক্ষরের, অন্য কোথাও ব্যবহার করেননি এমন পাসওয়ার্ড দিন।")}>
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            preview();
-            setPw({ cur: "", next: "", again: "" });
-          }}
-        >
-          <Field id="pw-cur" label={tx("Current password", "বর্তমান পাসওয়ার্ড")} value={pw.cur} onChange={(cur) => setPw({ ...pw, cur })} auto="current-password" />
-          <Field id="pw-new" label={tx("New password", "নতুন পাসওয়ার্ড")} value={pw.next} onChange={(next) => setPw({ ...pw, next })} auto="new-password" error={short ? tx("At least 8 characters.", "কমপক্ষে ৮ অক্ষর দিন।") : undefined} />
+        <form className="flex flex-col gap-4" onSubmit={updatePassword}>
+          <Field id="pw-cur" label={tx("Current password", "বর্তমান পাসওয়ার্ড")} value={pw.cur} onChange={(cur) => { setPw({ ...pw, cur }); setPwError(null); }} auto="current-password" />
+          <Field id="pw-new" label={tx("New password", "নতুন পাসওয়ার্ড")} value={pw.next} onChange={(next) => { setPw({ ...pw, next }); setPwError(null); }} auto="new-password" error={short ? tx("At least 8 characters.", "কমপক্ষে ৮ অক্ষর দিন।") : pwError ?? undefined} />
           <Field id="pw-again" label={tx("Repeat new password", "নতুন পাসওয়ার্ড আবার")} value={pw.again} onChange={(again) => setPw({ ...pw, again })} auto="new-password" error={mismatch ? tx("Passwords don’t match.", "পাসওয়ার্ড মিলছে না।") : undefined} />
           <div>
-            <Button type="submit" className="h-11" disabled={!ready}>{tx("Update password", "পাসওয়ার্ড বদলান")}</Button>
+            <Button type="submit" className="h-11" loading={savingPw} disabled={!ready}>{tx("Update password", "পাসওয়ার্ড বদলান")}</Button>
           </div>
         </form>
       </Section>
@@ -161,8 +203,8 @@ export default function SecurityPage() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" className="h-11" onClick={() => setRotate(false)}>{tx("Cancel", "বাতিল")}</Button>
-            <Button className="h-11" onClick={() => { setRotate(false); preview(); }}>{tx("Generate", "বানান")}</Button>
+            <Button variant="outline" className="h-11" disabled={rotating} onClick={() => setRotate(false)}>{tx("Cancel", "বাতিল")}</Button>
+            <Button className="h-11" loading={rotating} onClick={rotateToken}>{tx("Generate", "বানান")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

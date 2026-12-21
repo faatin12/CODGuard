@@ -348,5 +348,19 @@
   "integrations.myUrl": "My webhook URL",
   "integrations.minutes": "~{n} min",
   "integrations.preview": "Preview",
-  "nav.security": "Security"
+  "nav.security": "Security",
+  "order.repeatReturnsTitle": "Repeat returns warning",
+  "order.repeatReturnsText": "This buyer returned {returns} of {total} past orders.",
+  "order.blockedTitle": "You marked this buyer as blocked",
+  "order.blockedText": "Only you see this flag. You can still handle this order however you choose.",
+  "order.blockBuyer": "Mark buyer as blocked",
+  "order.unblockBuyer": "Remove blocked flag",
+  "order.buyerCancelledText": "The buyer said no on the call.",
+  "orders.overridden": "Overridden only",
+  "orders.outcomesImport": "Import outcomes CSV",
+  "orders.outcomesHint": "Columns: order_id, outcome (delivered or returned), phone_last3 (optional).",
+  "orders.outcomesUpload": "Upload outcomes",
+  "orders.outcomesDone": "{n} orders updated",
+  "orders.outcomesRow": "Row {row}: {msg}",
+  "orders.outcomesEmpty": "No outcome rows were updated."
 }

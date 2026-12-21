@@ -100,6 +100,7 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
   const [form, setForm] = useState<Form>(initial);
   const [busy, setBusy] = useState(false);
   const [section, setSectionState] = useState(() => {
+    if (typeof window === "undefined") return "shop";
     const id = window.location.hash.slice(1);
     return SECTIONS.some((s) => s.id === id) ? id : "shop";
   });

@@ -23,11 +23,41 @@ export type Assessment = {
   overridden: boolean;
 };
 
+export type OrderEvent = {
+  type:
+    | "created"
+    | "assessed"
+    | "decided"
+    | "overridden"
+    | "call_started"
+    | "call_ended"
+    | "advance_requested"
+    | "advance_paid"
+    | "shipped"
+    | "outcome"
+    | "cancelled";
+  at: string | null;
+  detail: string | null;
+};
+
+export type DuplicateRef = {
+  id: number;
+  status: OrderStatus;
+  created_at: string;
+};
+
 export type Order = {
   id: number;
   source: "paste" | "form" | "csv" | "webhook";
   status: OrderStatus;
-  buyer: { name: string; phone_masked: string; prior_delivered: number; prior_returns: number };
+  buyer: {
+    id: number;
+    name: string;
+    phone_masked: string;
+    prior_delivered: number;
+    prior_returns: number;
+    blocked_by_seller: boolean;
+  };
   product: string;
   quantity: number;
   price: number;
@@ -46,6 +76,8 @@ export type Order = {
     outcome: "confirmed" | "cancelled" | "wrong_address" | "no_answer" | "unclear" | null;
     corrected_address: string | null;
   };
+  call_count: number;
+  events: OrderEvent[];
   advance_payment_id: string | null;
   created_at: string;
 };
@@ -65,6 +97,7 @@ export type Extracted = {
   other_phones: string[];
   address_quality: { score: number; weak: boolean; district: string | null; thana: string | null };
   llm_used: boolean;
+  duplicate_of: DuplicateRef | null;
 };
 
 export type Me = {

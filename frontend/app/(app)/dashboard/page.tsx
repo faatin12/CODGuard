@@ -124,7 +124,15 @@ export default function DashboardPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">{t("dash.actions")}</CardTitle>
-                <CardDescription>{t("dash.overrides", { n: data.overrides })}</CardDescription>
+                <CardDescription>
+                  {data.overrides > 0 ? (
+                    <Link href="/orders?overridden=1" className="underline underline-offset-4 hover:text-foreground">
+                      {t("dash.overrides", { n: data.overrides })}
+                    </Link>
+                  ) : (
+                    t("dash.overrides", { n: data.overrides })
+                  )}
+                </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 {ACTIONS.map((a) => (
