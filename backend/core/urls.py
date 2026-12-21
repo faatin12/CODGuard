@@ -12,6 +12,7 @@ urlpatterns = [
     path("auth/me", api.MeView.as_view()),
     path("seller/settings", api.SettingsView.as_view()),
     path("orders/extract", api.ExtractView.as_view()),
+    path("orders/extract-image", api.TranscribeView.as_view()),
     path("orders/import", api.OrdersImportView.as_view()),
     path("orders/outcomes/import", api.OutcomesImportView.as_view()),
     path("orders", api.OrdersView.as_view()),

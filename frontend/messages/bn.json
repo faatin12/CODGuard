@@ -348,5 +348,13 @@
   "integrations.myUrl": "আমার ওয়েবহুক URL",
   "integrations.minutes": "~{n} মিনিট",
   "integrations.preview": "প্রিভিউ",
-  "nav.security": "নিরাপত্তা"
+  "nav.security": "নিরাপত্তা",
+  "new.image": "স্ক্রিনশট",
+  "new.imageDrop": "চ্যাটের স্ক্রিনশট এখানে ছাড়ুন",
+  "new.imageHint": "অথবা ক্লিক করে বাছুন। PNG বা JPG, সর্বোচ্চ ৪ MB। AI চ্যাট পড়ে দেবে।",
+  "new.imageReading": "স্ক্রিনশট পড়া হচ্ছে…",
+  "new.imageDone": "স্ক্রিনশট থেকে চ্যাট পড়া হয়েছে। নিচের লেখা ও তথ্য মিলিয়ে নিন।",
+  "new.or": "অথবা লেখা পেস্ট করুন",
+  "new.imageBig": "ছবি ৪ MB-র বেশি বড়।",
+  "error.transcribe_failed": "ছবি থেকে লেখা পড়া যায়নি। আরও পরিষ্কার স্ক্রিনশট দিন বা চ্যাট পেস্ট করুন।"
 }

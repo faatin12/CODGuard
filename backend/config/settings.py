@@ -114,7 +114,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
-    "DEFAULT_THROTTLE_RATES": {"store_webhook": "60/min", "register": "5/hour"},
+    "DEFAULT_THROTTLE_RATES": {"store_webhook": "60/min", "register": "5/hour", "transcribe": "30/hour"},
     # Proxies in front of Django (1 behind Caddy), so DRF throttles by the real client IP.
     "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
 }
@@ -133,6 +133,7 @@ OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "")
 OPENROUTER_FALLBACK_MODEL = os.environ.get("OPENROUTER_FALLBACK_MODEL", "")
 LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "5"))
+LLM_VISION_TIMEOUT_SECONDS = float(os.environ.get("LLM_VISION_TIMEOUT_SECONDS", "30"))
 
 RETELL_API_KEY = os.environ.get("RETELL_API_KEY", "")
 RETELL_AGENT_ID = os.environ.get("RETELL_AGENT_ID", "")

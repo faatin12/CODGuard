@@ -1,0 +1,90 @@
+{
+  "c01": {
+    "lang": "bn",
+    "product": "panjabi",
+    "expected": {
+      "name": "Rakib Hasan",
+      "phone": "01712345678",
+      "price": 1200,
+      "quantity": 1,
+      "address": "বাড়ি ১২, রোড ৫, ধানমন্ডি, ঢাকা"
+    }
+  },
+  "c02": {
+    "lang": "en",
+    "product": "black backpack",
+    "expected": {
+      "name": "Tanvir Ahmed",
+      "phone": "01912345678",
+      "price": 1500,
+      "quantity": 1,
+      "address": "House 8, Road 3, Sector 7, Uttara, Dhaka"
+    }
+  },
+  "c03": {
+    "lang": "banglish",
+    "product": "saree",
+    "expected": {
+      "name": "Nusrat",
+      "phone": "01812345678",
+      "price": 2500,
+      "quantity": 1,
+      "address": "mirpur 10, block C, road 4, dhaka"
+    }
+  },
+  "c04": {
+    "lang": "en",
+    "product": "water bottle",
+    "expected": {
+      "name": "Arif Khan",
+      "phone": "01612345678",
+      "price": 1200,
+      "quantity": 2,
+      "address": "Flat 3B, House 21, Mohammadpur, Dhaka"
+    }
+  },
+  "c05": {
+    "lang": "bn",
+    "product": "wrist watch",
+    "expected": {
+      "name": "Imran Hossain",
+      "phone": "01722334455",
+      "price": 1500,
+      "quantity": 1,
+      "address": "বাড়ি ৫, লেন ২, বাড্ডা, ঢাকা"
+    }
+  },
+  "c06": {
+    "lang": "banglish",
+    "product": "headphones",
+    "expected": {
+      "name": "Rafi",
+      "phone": "01512345678",
+      "price": 2200,
+      "quantity": 1,
+      "address": "sylhet zindabazar, house 14, ambarkhana road"
+    }
+  },
+  "c07": {
+    "lang": "en",
+    "product": "kurta",
+    "expected": {
+      "name": "",
+      "phone": "",
+      "price": null,
+      "quantity": 1,
+      "address": ""
+    }
+  },
+  "c08": {
+    "lang": "bn",
+    "product": "backpack",
+    "expected": {
+      "name": "Sumaiya Akter",
+      "phone": "01355667788",
+      "price": 1300,
+      "quantity": 1,
+      "address": ""
+    }
+  }
+}

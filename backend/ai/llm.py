@@ -25,8 +25,8 @@ def _client():
     )
 
 
-def json_call(system: str, user_text: str, schema: dict) -> dict | None:
-    """Ask the primary model, then the fallback model once. None if both fail."""
+def _chat(messages: list, timeout: float, **kwargs):
+    """Ask the primary model, then the fallback model once. Returns the reply text, or None if both fail."""
     if not enabled():
         return None
     try:
@@ -39,12 +39,33 @@ def json_call(system: str, user_text: str, schema: dict) -> dict | None:
     for model in models:
         try:
             resp = client.chat.completions.create(
-                model=model,
-                temperature=0,
-                messages=[{"role": "system", "content": system}, {"role": "user", "content": user_text}],
-                response_format={"type": "json_schema", "json_schema": schema},
+                model=model, temperature=0, messages=messages, timeout=timeout, **kwargs
             )
-            return json.loads(resp.choices[0].message.content)
+            return resp.choices[0].message.content
         except Exception as exc:
             log.warning("OpenRouter call failed on %s: %s", model, exc)
     return None
+
+
+def json_call(system: str, user_text: str, schema: dict) -> dict | None:
+    """JSON answer for a text prompt. None if both models fail."""
+    reply = _chat(
+        [{"role": "system", "content": system}, {"role": "user", "content": user_text}],
+        settings.LLM_TIMEOUT_SECONDS,
+        response_format={"type": "json_schema", "json_schema": schema},
+    )
+    try:
+        return json.loads(reply) if reply else None
+    except ValueError:
+        return None
+
+
+def vision_text(system: str, data_url: str) -> str | None:
+    """Read the text out of one image. Slower than a text call, so it has its own timeout."""
+    return _chat(
+        [
+            {"role": "system", "content": system},
+            {"role": "user", "content": [{"type": "image_url", "image_url": {"url": data_url}}]},
+        ],
+        settings.LLM_VISION_TIMEOUT_SECONDS,
+    )

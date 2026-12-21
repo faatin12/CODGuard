@@ -348,5 +348,13 @@
   "integrations.myUrl": "My webhook URL",
   "integrations.minutes": "~{n} min",
   "integrations.preview": "Preview",
-  "nav.security": "Security"
+  "nav.security": "Security",
+  "new.image": "Screenshot",
+  "new.imageDrop": "Drop a chat screenshot here",
+  "new.imageHint": "or click to choose. PNG or JPG, up to 4 MB. AI reads the chat for you.",
+  "new.imageReading": "Reading screenshot…",
+  "new.imageDone": "Chat read from screenshot. Check the text and details below.",
+  "new.or": "or paste text",
+  "new.imageBig": "Image is larger than 4 MB.",
+  "error.transcribe_failed": "Could not read text from this image. Try a clearer screenshot or paste the chat."
 }

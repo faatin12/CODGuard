@@ -1,5 +1,6 @@
 """DRF views for the API contract in docs/integration/api-contract.md."""
 
+import base64
 import csv
 import io
 import json
@@ -22,7 +23,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from ai import extract as extract_mod
+from ai import extract as extract_mod, llm, prompts
 from ai import retell
 
 from . import demo, services
@@ -199,6 +200,22 @@ class ExtractView(SellerView):
         data = s.ExtractSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         return Response(extract_mod.extract(data.validated_data["text"]))
+
+
+class TranscribeView(SellerView):
+    parser_classes = [MultiPartParser, FormParser]
+    throttle_classes = [ScopedRateThrottle]  # each call costs money
+    throttle_scope = "transcribe"
+
+    def post(self, request):
+        data = s.TranscribeSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        f = data.validated_data["image"]
+        raw = base64.b64encode(f.read()).decode()
+        text = llm.vision_text(prompts.TRANSCRIBE_SYSTEM, f"data:{f.content_type};base64,{raw}")
+        if not text or not text.strip():
+            return _error("transcribe_failed", status.HTTP_422_UNPROCESSABLE_ENTITY)
+        return Response({"text": text.strip()[:10_000]})
 
 
 class OrdersView(SellerView):

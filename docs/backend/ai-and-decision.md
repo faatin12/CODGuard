@@ -8,6 +8,15 @@
 4. Send the masked text to OpenRouter with a JSON schema: `name, address, product, price, quantity`. Use `response_format` json_schema with temperature 0.
 5. If the LLM fails or times out (5 s), return the regex fields only. The seller fills the rest in the form.
 
+### Chat screenshots
+
+`POST /api/orders/extract-image` sends the image to the same OpenRouter models with `TRANSCRIBE_SYSTEM` (`ai/prompts.py`) and returns the chat as text. The text then goes through the normal pipeline above, so regex and masking still apply to everything after the transcript.
+
+- **Privacy trade-off:** the phone cannot be masked in a picture, so the image (with any phone in it) goes to OpenRouter. Text paste stays masked. Disclose this in the README AI section.
+- **Model choice (cost):** `google/gemma-4-26b-a4b-it` is the cheapest paid vision model on OpenRouter ($0.056/M in, $0.17/M out; roughly $0.0001 per screenshot). It read Bangla, English and Banglish test screenshots correctly (checked on `dataset/chat-images`). Fallback is `google/gemini-2.5-flash-lite` ($0.10/$0.40). One model pair serves both text and vision, so there is nothing else to configure.
+- Image calls get `LLM_VISION_TIMEOUT_SECONDS` (30 s), text calls keep 5 s. The endpoint is throttled (`transcribe`, 30/hour) because every call costs money.
+- Decision: transcribe first, extract second (two cheap calls) instead of one image-to-JSON call, so the seller can read and fix the transcript and the regex fallback still works.
+
 The response always returns editable fields. The seller confirms them before the order is created.
 
 **Regex fallback** (`ai/extract.py`), checked against every chat in [../test-chats.md](../test-chats.md) by `core/tests/test_extract.py`:
