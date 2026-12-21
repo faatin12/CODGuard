@@ -68,7 +68,7 @@ function Orders() {
   const actionItems = [{ value: ANY, label: t("orders.anyAction") }, ...ACTIONS.map((a) => ({ value: a, label: t(`action.${a}`) }))];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 animate-in fade-in-0 slide-in-from-bottom-2 duration-500">
       <PageHeader
         title={
           <span className="flex items-center gap-3">
@@ -87,13 +87,13 @@ function Orders() {
         }
       />
 
-      <Card className="flex-row flex-wrap items-center gap-3 p-3">
+      <Card className="flex-row flex-wrap items-center gap-3 rounded-2xl bg-card/80 p-3 shadow-sm ring-1 ring-border/60 backdrop-blur">
         <Tabs value={filter} onValueChange={(value) => setParams({ review: value === "review" ? "1" : "" })}>
-          <TabsList className="h-11! p-1">
-            <TabsTrigger value="all" className="h-full! px-4">
+          <TabsList className="h-11! rounded-xl bg-muted/60 p-1">
+            <TabsTrigger value="all" className="h-full! rounded-lg px-5 data-[state=active]:shadow-sm">
               {t("orders.all")}
             </TabsTrigger>
-            <TabsTrigger value="review" className="h-full! px-4">
+            <TabsTrigger value="review" className="h-full! rounded-lg px-5 data-[state=active]:shadow-sm">
               {t("orders.review")}
             </TabsTrigger>
           </TabsList>
@@ -143,9 +143,9 @@ function Orders() {
       {error && !data && <LoadError error={error} onRetry={() => mutate()} />}
       {isLoading && <ListSkeleton />}
       {data?.count === 0 && (
-        <Empty className="border bg-card py-14">
+        <Empty className="rounded-2xl border bg-gradient-to-b from-card to-muted/30 py-16 shadow-sm">
           <EmptyHeader>
-            <EmptyMedia variant="icon" className="size-10 rounded-lg bg-muted text-foreground">
+            <EmptyMedia variant="icon" className="size-14 rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20 [&_svg]:size-6">
               {filtered ? <SearchXIcon aria-hidden /> : <InboxIcon aria-hidden />}
             </EmptyMedia>
             <EmptyTitle className="text-lg">{t(filtered ? "orders.noResults" : "orders.emptyTitle")}</EmptyTitle>
@@ -185,7 +185,7 @@ function ListSkeleton() {
   const { t } = useT();
   return (
     <div role="status" aria-label={t("common.loading")}>
-      <Card className="hidden gap-0 p-0 md:flex">
+      <Card className="hidden gap-0 rounded-2xl p-0 md:flex">
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <div key={i} className="flex items-center gap-4 border-b px-4 py-4 last:border-0">
             <Skeleton className="size-9 rounded-full" />
@@ -219,10 +219,10 @@ function OrdersTable({ orders }: { orders: Order[] }) {
   const router = useRouter();
   return (
     <>
-      <Card className="hidden gap-0 overflow-hidden p-0 md:flex">
+      <Card className="hidden gap-0 overflow-hidden rounded-2xl p-0 shadow-md ring-1 ring-border/60 md:flex">
         <Table>
           <TableHeader>
-            <TableRow className="bg-muted/40 hover:bg-muted/40">
+            <TableRow className="bg-gradient-to-r from-muted/70 to-muted/30 text-xs uppercase tracking-wider hover:bg-muted/50">
               <TableHead className="h-11 pl-4">{t("orders.col.customer")}</TableHead>
               <TableHead>{t("field.phone")}</TableHead>
               <TableHead className="text-right">{t("order.price")}</TableHead>
@@ -236,14 +236,14 @@ function OrdersTable({ orders }: { orders: Order[] }) {
             {orders.map((order) => {
               const a = order.assessment;
               return (
-                <TableRow key={order.id} className="group cursor-pointer" onClick={() => router.push(href(order.id))}>
+                <TableRow key={order.id} className="group cursor-pointer transition-colors hover:bg-primary/5" onClick={() => router.push(href(order.id))}>
                   <TableCell className="pl-4">
                     <Link
                       href={href(order.id)}
                       onClick={(e) => e.stopPropagation()}
                       className="flex min-h-11 items-center gap-3 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
-                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-sm font-medium">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary/25 to-primary/5 text-sm font-semibold text-primary ring-1 ring-primary/20 transition-transform group-hover:scale-105">
                         {(order.buyer.name || "?").trim().charAt(0).toUpperCase()}
                       </span>
                       <span className="min-w-0">
@@ -277,7 +277,7 @@ function OrdersTable({ orders }: { orders: Order[] }) {
             <li key={order.id}>
               <Link
                 href={href(order.id)}
-                className="flex flex-col gap-3 rounded-lg border bg-card p-4 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex flex-col gap-3 rounded-2xl bg-card p-4 shadow-sm outline-none ring-1 ring-border/60 transition-all hover:-translate-y-0.5 hover:shadow-md hover:ring-primary/30 focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <span className="flex items-start justify-between gap-3">
                   <span className="min-w-0">
