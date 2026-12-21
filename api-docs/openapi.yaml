@@ -514,6 +514,51 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
               example: { error: calls_not_configured }
 
+  /api/orders/{id}/chat:
+    post:
+      tags: [Order actions]
+      summary: Text chat with the buyer (demo stand-in for the call)
+      description: |
+        An OpenRouter agent plays the confirmation call in text; the person at the keyboard types the buyer's replies.
+        Send no `call_id` to start a chat; send the returned `call_id` with each buyer `message` to continue.
+        A `CallAttempt` with `mode: "chat"` is created and, when `done`, gets the outcome and corrected address
+        like a Retell call. Buyer messages are capped at 8 turns (then `unclear`). Limited to 300 turns per hour per seller.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                call_id: { type: string, nullable: true, maxLength: 100, description: Omit to start a new chat }
+                message: { type: string, maxLength: 500, description: "The buyer's reply" }
+      responses:
+        "200":
+          description: The agent's next message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  call_id: { type: string, example: "chat-3f2a..." }
+                  reply: { type: string }
+                  done: { type: boolean }
+                  outcome:
+                    type: string
+                    nullable: true
+                    enum: [confirmed, cancelled, wrong_address, no_answer, unclear]
+                  corrected_address: { type: string, nullable: true }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`chat_unavailable` (model failed; nothing saved), `chat_not_found`, or `order_not_callable`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { description: Hourly limit reached }
+
   /api/orders/{id}/advance:
     post:
       tags: [Order actions]
@@ -955,7 +1000,7 @@ components:
           type: object
           nullable: true
           properties:
-            mode: { type: string, enum: [web, phone] }
+            mode: { type: string, enum: [web, phone, chat] }
             status: { type: string, enum: [created, ongoing, ended, failed] }
             outcome:
               type: string

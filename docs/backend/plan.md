@@ -21,7 +21,7 @@ Each phase leaves the server runnable and its tests green. Later phases depend o
 | 9 | API | `core/api.py`, `core/serializers.py`, `core/urls.py` | Every endpoint in the API contract; seller isolation via one base class | Done |
 | 10 | Retell | `ai/retell.py`, webhook view | web/phone call creation, signature check, `call_analyzed` → CallAttempt + Order | Signature check tested with the real SDK; needs Retell keys and an agent for a live call |
 | 11 | Demo commands | `core/management/commands/seed_demo.py`, `simulate_outcomes.py` | Demo seller, history, samples A/B/C | Done |
-| 12 | Tests | `core/tests/` | The list in README "Tests" | Done, 76 tests pass |
+| 12 | Tests | `core/tests/` | The list in README "Tests" | Done, 81 tests pass |
 
 ## Decisions made while planning
 
