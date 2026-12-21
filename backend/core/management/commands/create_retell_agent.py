@@ -31,6 +31,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--voice-id", default="11labs-Monika")
+        parser.add_argument("--voice-model", default="eleven_v3", help="eleven_v3 can speak Bengali; Retell's default model cannot")
         parser.add_argument("--language", default="hi-IN", help="Retell has no Bangla; hi-IN is the closest")
         parser.add_argument("--webhook-url", default=None)
 
@@ -50,6 +51,7 @@ class Command(BaseCommand):
             agent_name="CODGuard confirmation",
             response_engine={"type": "retell-llm", "llm_id": llm.llm_id},
             voice_id=o["voice_id"],
+            voice_model=o["voice_model"],
             language=o["language"],
             post_call_analysis_data=ANALYSIS,
             **({"webhook_url": o["webhook_url"]} if o["webhook_url"] else {}),

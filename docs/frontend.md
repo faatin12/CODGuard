@@ -89,7 +89,7 @@ Do not add a global state library. Server state lives in SWR; the language choic
 **Call panel** (shown after the seller presses Call):
 
 1. `POST /api/orders/{id}/calls {mode:"web"}` → returns `access_token`.
-2. `retellWebClient.startCall({ accessToken })`. Show a live call state (connecting / talking / ended). Show the agent and user talking indicators from SDK events.
+2. `retellWebClient.startCall({ accessToken, callId: call_id })` (retell-client-js-sdk 3.x also needs `callId`, which `POST calls` already returns; without it the call fails with "requires the gateway transport and callId"). Show a live call state (connecting / talking / ended). Show the agent and user talking indicators from SDK events.
 3. On `call_ended`, poll `GET /api/orders/{id}` every 2 s, for up to 30 s, until `latest_call.outcome` is set. The outcome arrives through the Retell webhook to Django.
 4. Show the outcome badge and any corrected address, with an "Accept new address" button.
 

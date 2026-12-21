@@ -1,5 +1,6 @@
 """Order services. Every entry point (paste, form, CSV, store webhook, admin, demo) goes through here."""
 
+import logging
 import uuid
 import random
 from dataclasses import dataclass
@@ -24,6 +25,9 @@ Outcome = CallAttempt.Outcome
 
 OPEN_STATUSES = {Status.ASSESSED, Status.CALLING, Status.AWAITING_ADVANCE}
 CONFIRMING_OUTCOMES = {Outcome.CONFIRMED, Outcome.WRONG_ADDRESS}
+
+
+log = logging.getLogger(__name__)
 
 
 class ServiceError(Exception):
@@ -230,6 +234,23 @@ def record_call_result(call: CallAttempt, *, status: str | None = None, outcome:
             order.resolved_at = timezone.now()
         order.save(update_fields=["status", "resolved_at"])
     return call
+
+
+def sync_call(order: Order) -> None:
+    """Pull the result of a waiting Retell call straight from Retell, so it works without a public webhook."""
+    from ai import retell
+
+    call = order.calls.filter(outcome__isnull=True).exclude(mode=CallAttempt.Mode.CHAT).order_by("-created_at", "-id").first()
+    if order.status != Status.CALLING or call is None:
+        return
+    try:
+        e = retell.fetch_event(call.retell_call_id)
+    except Exception:  # the order page must still load; the webhook may deliver it later
+        log.warning("Retell sync failed for call %s", call.retell_call_id, exc_info=True)
+        return
+    if e:
+        record_call_result(call, status=e.status, outcome=e.outcome, corrected_address=e.corrected_address,
+                           transcript=e.transcript, disconnection_reason=e.disconnection_reason)
 
 
 def record_advance(order: Order, payment_id: str) -> Order:

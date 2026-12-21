@@ -83,3 +83,21 @@ class WebhookTests(TestCase):
             self.post(analyzed("call_1", "cancelled"))
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, Order.Status.CANCELLED)
+
+
+class SyncTests(TestCase):
+    def test_waiting_call_is_filled_from_retell(self):
+        from unittest import mock
+
+        from core import services
+
+        user = get_user_model().objects.create_user("s2", "s2@example.com", "pw-123456!")
+        seller = Seller.objects.create(user=user, shop_name="Shop")
+        order = Order.objects.create(seller=seller, buyer=Buyer.objects.create(seller=seller, phone_hash="h", phone_enc="e"),
+                                     price=100, status=Order.Status.CALLING)
+        CallAttempt.objects.create(order=order, retell_call_id="c9", mode="web")
+        event = retell.parse_event(analyzed("c9", "confirmed"))
+        with mock.patch("ai.retell.fetch_event", return_value=event):
+            services.sync_call(order)
+        order.refresh_from_db()
+        self.assertEqual((order.status, order.calls.get().outcome), ("assessed", "confirmed"))

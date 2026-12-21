@@ -101,7 +101,7 @@ export function CallPanel({
     setSpeaker(null);
     setPhase("connecting");
     try {
-      const { access_token } = await send<{ access_token: string }>(`/api/orders/${order.id}/calls`, { mode });
+      const { access_token, call_id } = await send<{ access_token: string; call_id: string }>(`/api/orders/${order.id}/calls`, { mode });
       countCall(order.id);
       onChange(await get<Order>(`/api/orders/${order.id}`)); // now `calling`, which starts the page polling
       if (mode === "phone") return waitForOutcome();
@@ -117,14 +117,16 @@ export function CallPanel({
       });
       web.on("agent_start_talking", () => setSpeaker("agent"));
       web.on("agent_stop_talking", () => setSpeaker(null));
-      web.on("error", () => {
+      web.on("error", (e) => {
+        console.error("Retell call error", e);
         if (!current()) return;
         endCall();
         toast.error(t("call.failed"));
         setPhase("failed");
       });
-      await web.startCall({ accessToken: access_token });
+      await web.startCall({ accessToken: access_token, callId: call_id }); // SDK 3.x needs the call id too
     } catch (error) {
+      console.error("Retell call failed to start", error);
       endCall();
       if (error instanceof ApiError && error.code === "calls_not_configured") {
         setUnavailable(true);

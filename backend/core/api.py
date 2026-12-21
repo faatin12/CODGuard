@@ -246,6 +246,8 @@ class OrdersView(SellerView):
 
 class OrderDetailView(SellerView):
     def get(self, request, pk):
+        order = self.get_order(pk)
+        services.sync_call(order)
         return Response(s.OrderSerializer(self.get_order(pk)).data)
 
 
