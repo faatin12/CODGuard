@@ -64,23 +64,10 @@ UI polls GET /api/orders/{id} until latest_call.outcome is set
 
 ## Deploy
 
-**VPS** (`docker-compose.yml` at the repo root):
+Full step-by-step production guide (Vercel frontend, VPS backend without Docker, every env var): [../deploy.md](../deploy.md).
 
-- `db`: postgres:16 with a volume
-- `api`: Django, gunicorn, runs `migrate` and `collectstatic` on start
-- `caddy`: automatic HTTPS for `api.<domain>`, reverse proxy to api:8000
-
-**Vercel:** the project root is `frontend/`. Env vars: `BACKEND_URL=https://api.<domain>`, `NEXT_PUBLIC_DEMO=1`.
-
-**Django env in production** (`backend/.env`):
-
-- `DEBUG=0`, a real `SECRET_KEY`, `PHONE_ENC_KEY`, `PHONE_HASH_KEY` (the server refuses to start without them)
-- `ALLOWED_HOSTS=api.<domain>`
-- `CSRF_TRUSTED_ORIGINS=https://<vercel-domain>`
-- `DATABASE_URL=postgres://...`
-- secure cookies and `SECURE_PROXY_SSL_HEADER` switch on automatically when `DEBUG=0`
-- After the first deploy: `python manage.py migrate` and `python manage.py seed_demo` (with `DEMO_MODE=1`)
+Short version: the frontend is a Vercel project with root `frontend/` and `BACKEND_URL=https://api.<domain>`. The backend runs on a VPS as gunicorn under systemd behind Caddy, with Postgres on the same machine. Django needs `DEBUG=0`, `SECRET_KEY`, `PHONE_ENC_KEY`, `PHONE_HASH_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` (the Vercel origin) and `DATABASE_URL`.
 
 Check this on the first deploy: through the Vercel rewrite, the `Origin` header is the Vercel domain. CSRF must accept it.
 
-**Offline fallback for demo day:** `docker compose up` plus `npm run dev` on one laptop, with `BACKEND_URL=http://localhost:8000`. Retell web calls still need internet (bring the hotspot). Rehearse this once on 20 Dec.
+**Offline fallback for demo day:** `manage.py runserver` plus `npm run dev` on one laptop, with `BACKEND_URL=http://localhost:8000`. Retell web calls still need internet (bring the hotspot). Rehearse this once on 20 Dec.

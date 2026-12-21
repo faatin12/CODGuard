@@ -16,4 +16,5 @@ Everyone reads `overview.md` and `delivery.md` first, then the docs for their la
 | [backend/ai-and-decision.md](backend/ai-and-decision.md) | Lane C | Extraction, risk model, EV decision engine |
 | [integration/README.md](integration/README.md) | All coders | Architecture, OpenRouter, Retell flow, deploy |
 | [integration/api-contract.md](integration/api-contract.md) | Lanes A, B | Endpoints and TypeScript types |
+| [deploy.md](deploy.md) | Whoever deploys | Production deploy: Vercel frontend, VPS backend (no Docker), env vars, verify, update, backup |
 | [initial_idea/](initial_idea/) | Reference | Round 1 project document (PDF) |
