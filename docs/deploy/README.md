@@ -8,7 +8,7 @@ Browser ──> Vercel (Next.js, https://app.example.com)
               ▼
         VPS: Caddy :443 (https://api.example.com) ──> gunicorn 127.0.0.1:8000 ──> Postgres (localhost)
               ▲
-                Django ──> OpenRouter
+Retell ── webhook ──┘          Django ──> OpenRouter, Retell API
 ```
 
 The browser only ever talks to the Vercel domain, so cookies are first-party and CORS is not needed. Django sees the requests as coming from Vercel.
@@ -23,8 +23,9 @@ You need:
 - A domain you can edit DNS for.
 - A Vercel account with the GitHub repo connected.
 - An OpenRouter API key (backend `.env`).
+- Retell API key, agent id and phone number (voice calls).
 
-Order matters: **backend first** (Vercel needs the API URL at build time), then Vercel, then the cross-link (CSRF origin).
+Order matters: **backend first** (Vercel needs the API URL at build time), then Vercel, then the two cross-links (CSRF origin, Retell webhook).
 
 ---
 
@@ -128,7 +129,7 @@ sudo -u codguard -H nano /srv/codguard/app/backend/.env
 chmod 600 /srv/codguard/app/backend/.env
 ```
 
-Contents (only what a first launch needs; the full list is in `backend/.env.example`):
+Contents (this is the full list; the template is `backend/.env.example`):
 
 ```ini
 # --- Django ---
@@ -138,6 +139,12 @@ ALLOWED_HOSTS=api.example.com
 # The Vercel domain, with https://, no trailing slash. Comma-separate if you add a custom domain later.
 CSRF_TRUSTED_ORIGINS=https://app.example.com
 DATABASE_URL=postgres://codguard:<PGPASS>@127.0.0.1:5432/codguard
+
+# --- Demo and signup ---
+# Same as local: demo account on. Set a real password for it.
+DEMO_MODE=1
+DEMO_PASSWORD=<choose a password>
+REGISTRATION_ENABLED=1
 
 # --- Proxy ---
 NUM_PROXIES=1
@@ -150,6 +157,15 @@ PHONE_HASH_KEY=<generated above>
 OPENROUTER_API_KEY=sk-or-v1-...
 OPENROUTER_MODEL=google/gemma-4-26b-a4b-it
 OPENROUTER_FALLBACK_MODEL=google/gemini-2.5-flash-lite
+LLM_TIMEOUT_SECONDS=5
+LLM_VISION_TIMEOUT_SECONDS=30
+
+# --- Voice calls (Retell), leave empty to run without calls ---
+RETELL_API_KEY=
+RETELL_AGENT_ID=
+RETELL_FROM_NUMBER=
+# 1 shows "Call buyer's phone". Only after a test call to a BD mobile works.
+PHONE_CALLS_ENABLED=0
 ```
 
 | Variable | Required | What it does |
@@ -163,9 +179,16 @@ OPENROUTER_FALLBACK_MODEL=google/gemini-2.5-flash-lite
 | `PHONE_HASH_KEY` | yes | Secret for phone hashing (buyer lookup and dedupe). Server refuses to start without it. |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | for AI | Both must be set. If either is missing, chat extraction uses regex only, and screenshot reading answers `503 ai_not_configured`. |
 | `OPENROUTER_FALLBACK_MODEL` | no | Second model tried when the first fails. |
+| `LLM_TIMEOUT_SECONDS` | no | Text AI call limit. Default 5. |
+| `LLM_VISION_TIMEOUT_SECONDS` | no | Screenshot AI call limit. Default 30. |
 | `NUM_PROXIES` | yes | Number of proxies in front of Django. `1` (Caddy). See the rate-limit note in step 12. |
-
-**Not needed now, safe to leave out** (defaults apply): `DEMO_MODE`, `DEMO_PASSWORD` (demo account off), `REGISTRATION_ENABLED` (signup stays open), `LLM_TIMEOUT_SECONDS` (5), `LLM_VISION_TIMEOUT_SECONDS` (30), and the Retell group `RETELL_API_KEY`, `RETELL_AGENT_ID`, `RETELL_FROM_NUMBER`, `PHONE_CALLS_ENABLED` (voice calls off). Add them only when you need that feature, then restart the service.
+| `DEMO_MODE` | no | `1` (as in local) enables the demo account, demo samples and simulated outcomes. Use `0` for a real customer launch. |
+| `DEMO_PASSWORD` | no | Password of the demo account when `DEMO_MODE=1`. Empty means the demo account opens only through the demo button. |
+| `REGISTRATION_ENABLED` | no | `1` lets anyone sign up. `0` closes signup (the endpoint answers 404). |
+| `RETELL_API_KEY` | for calls | Used to create calls and to verify the webhook signature. |
+| `RETELL_AGENT_ID` | for calls | The Retell agent that places the confirmation calls. |
+| `RETELL_FROM_NUMBER` | phone calls | Caller ID, E.164 (`+8801...`). |
+| `PHONE_CALLS_ENABLED` | no | `1` shows "Call buyer's phone" in the UI. Keep `0` until a test call to a BD mobile works. Web calls do not need it. |
 
 Settings are read once at start, so **every change to `.env` needs `systemctl restart codguard`**.
 
@@ -191,6 +214,12 @@ sudo -u codguard -H /srv/codguard/app/backend/.venv/bin/python /srv/codguard/app
 ```
 
 A superuser has no seller profile, so it cannot use the app screens. Sellers sign up on the site (or you create them in `/admin`).
+
+Creates the demo account and sample orders (needs `DEMO_MODE=1` in `.env`, as set above):
+
+```bash
+sudo -u codguard -H /srv/codguard/app/backend/.venv/bin/python /srv/codguard/app/backend/manage.py seed_demo
+```
 
 ---
 
@@ -290,12 +319,13 @@ Caddy forwards `X-Forwarded-Proto: https` automatically, which is what `SECURE_P
 | Variable | Value | Notes |
 |---|---|---|
 | `BACKEND_URL` | `https://api.example.com` | No trailing slash. Used by the `/api/*` rewrite in `next.config.ts`. |
+| `NEXT_PUBLIC_DEMO` | `1` | `1` shows the "Use demo account" button on the login page and the sample chats on New order. Keep it equal to the backend `DEMO_MODE`. |
 
 4. **Deploy.**
 
-`BACKEND_URL` is read **at build time** (the rewrite is baked into the build). If you change it, you must **redeploy** (Deployments → ⋯ → Redeploy). Editing the variable alone does nothing.
+`BACKEND_URL` is read **at build time** (the rewrite is baked into the build). If you change it, or `NEXT_PUBLIC_DEMO`, you must **redeploy** (Deployments → ⋯ → Redeploy). Editing the variable alone does nothing.
 
-There are no secrets in the frontend. Never put the OpenRouter key in Vercel.
+There are no secrets in the frontend. Never put the OpenRouter or Retell keys in Vercel.
 
 ---
 
@@ -316,9 +346,19 @@ Project → **Settings → Domains → Add** `app.example.com`. Vercel shows a D
 
 ---
 
-## 12. Rate limits and the proxy chain
+## 12. Retell webhook (only if you use voice calls)
 
-The sign-up throttle (5 per hour) and the store-webhook throttle are keyed by client IP. Requests pass through Vercel and then Caddy, so with `NUM_PROXIES=1` Django may see Vercel's address instead of the visitor's. That would put all visitors in one bucket. I have not verified which address Django receives in your setup. After deploy, sign up from two networks, or log `request.META["HTTP_X_FORWARDED_FOR"]`, and adjust `NUM_PROXIES` if the buckets are shared. Logged-in endpoints (screenshot reading) are limited per user, not per IP.
+In the Retell dashboard, set the agent's webhook URL to:
+
+```
+https://api.example.com/api/hooks/retell
+```
+
+Use the API domain directly, not the Vercel one, so the signature check sees the untouched body. Django verifies the `x-retell-signature` header with `RETELL_API_KEY`, so the key in `.env` must be the same Retell account's key. The call outcome (confirmed, cancelled, wrong address) arrives through this webhook. If it is wrong, calls will start but orders stay in "calling".
+
+Then test one **web call** from an order page before turning on `PHONE_CALLS_ENABLED=1`.
+
+**Rate limits and the proxy chain.** The sign-up throttle (5 per hour) and the store-webhook throttle are keyed by client IP. Requests pass through Vercel and then Caddy, so with `NUM_PROXIES=1` Django may see Vercel's address instead of the visitor's. That would put all visitors in one bucket. I have not verified which address Django receives in your setup. After deploy, sign up from two networks, or log `request.META["HTTP_X_FORWARDED_FOR"]`, and adjust `NUM_PROXIES` if the buckets are shared. Logged-in endpoints (screenshot reading) are limited per user, not per IP.
 
 ---
 
@@ -339,7 +379,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "Host: evil.test" http://127.0.0.1:8
 
 In the browser on `https://app.example.com`:
 
-1. Sign up. A 403 here means step 10 is wrong.
+1. Sign up (or use the demo button when `DEMO_MODE=1`). A 403 here means step 10 is wrong.
 2. **New order → Paste chat**: paste a sample chat, press "Read the chat". Fields appear. If `llm_used` is false in the response (Network tab), the OpenRouter variables are missing or wrong.
 3. **New order → drop a screenshot** (for example `dataset/chat-images/orders/c02/chat.png`). Fields appear within about 5 seconds. The message "Reading screenshots is not set up on the server" means `OPENROUTER_API_KEY` or `OPENROUTER_MODEL` is empty. A very large screenshot failing only on the Vercel domain but working on the API domain would point to a body size limit on the rewrite; I have not tested this limit, so check it once with a real 3 to 4 MB image.
 4. Create the order. The assessment and the recommendation appear.
@@ -407,6 +447,7 @@ Copy these dumps off the server too (another machine or object storage). A backu
 | Screenshot reading answers "could not read text" | The AI call failed or the image has no readable chat. Check `journalctl -u codguard` for `OpenRouter call failed` (bad key, no credit, model id wrong). |
 | Gunicorn "WORKER TIMEOUT" during a screenshot | `--timeout` is below the AI time limits. Keep it at 90. |
 | Admin page has no styling | `collectstatic` not run, or the Caddy `/static/*` block or file permissions are wrong (step 8). |
+| Call finishes but the order stays "calling" | The Retell webhook URL is wrong or the signature check fails (`RETELL_API_KEY` from another account). |
 | Certificate error on the API domain | DNS does not point at the VPS yet, or ports 80 and 443 are closed. |
 
 ---
@@ -416,9 +457,12 @@ Copy these dumps off the server too (another machine or object storage). A backu
 - [ ] `DEBUG=0`, long random `SECRET_KEY`
 - [ ] `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` set, backend restarted
 - [ ] `PHONE_ENC_KEY` and `PHONE_HASH_KEY` backed up off the server
+- [ ] `DEMO_MODE` and `NEXT_PUBLIC_DEMO` match (both `1` for a demo site, both `0` for real customers)
+- [ ] `REGISTRATION_ENABLED` chosen on purpose
 - [ ] `.env` mode 600, owned by `codguard`; never committed
 - [ ] Postgres and gunicorn listen on localhost only; firewall allows only 22, 80, 443
 - [ ] Daily database dump, copied off the server
+- [ ] `PHONE_CALLS_ENABLED=0` until a BD test call works (web calls work without it)
 - [ ] OpenRouter key has spending limits set in the OpenRouter dashboard
 
 ## Why it is set up this way
