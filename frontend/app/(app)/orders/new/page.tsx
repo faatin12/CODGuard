@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckIcon, FileSpreadsheetIcon, FormInputIcon, MessageSquareTextIcon, ScanTextIcon, UploadCloudIcon } from "lucide-react";
+import { CheckIcon, FileSpreadsheetIcon, FormInputIcon, ImageUpIcon, MessageSquareTextIcon, ScanTextIcon, SparklesIcon, UploadCloudIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
 import {
@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { send } from "@/lib/api";
 import { loadDraft, saveDraft } from "@/lib/draft";
@@ -53,12 +54,28 @@ export default function NewOrderPage() {
     saveDraft("chat", chat ? { chat, result } : null);
   }, [chat, result]);
 
-  async function extract() {
+  async function extract(text = chat.trim()) {
     setReading(true);
     try {
-      setResult(
-        await send<Extracted>("/api/orders/extract", { text: chat.trim() }),
-      );
+      setResult(await send<Extracted>("/api/orders/extract", { text }));
+    } catch (error) {
+      toast.error(errorText(error));
+    } finally {
+      setReading(false);
+    }
+  }
+
+  // Screenshot in, reviewed fields out: transcribe, then read the text in one go.
+  async function readImage(file: File) {
+    if (file.size > 4 * 1024 * 1024) return toast.error(t("new.imageBig"));
+    setReading(true);
+    try {
+      const body = new FormData();
+      body.append("image", file);
+      const { text } = await send<{ text: string }>("/api/orders/extract-image", body);
+      setChat(text);
+      setResult(await send<Extracted>("/api/orders/extract", { text }));
+      toast.success(t("new.imageDone"));
     } catch (error) {
       toast.error(errorText(error));
     } finally {
@@ -113,6 +130,12 @@ export default function NewOrderPage() {
                   </li>
                 ))}
               </ol>
+              <ImageDrop busy={reading} onFile={readImage} />
+              <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-muted-foreground">
+                <span className="h-px flex-1 bg-border" />
+                {t("new.or")}
+                <span className="h-px flex-1 bg-border" />
+              </div>
               <div className="flex flex-col gap-2">
                 <Label htmlFor="chat">{t("new.chat")}</Label>
                 <p id="chat-hint" className="text-muted-foreground">
@@ -145,7 +168,7 @@ export default function NewOrderPage() {
                   </div>
                 )}
                 {!result && (
-                  <Button className="mt-2 h-11 gap-2 text-base" loading={reading} disabled={!chat.trim()} onClick={extract}>
+                  <Button className="mt-2 h-11 gap-2 text-base" loading={reading} disabled={!chat.trim()} onClick={() => extract()}>
                     {!reading && <ScanTextIcon aria-hidden />}
                     {t("new.extract")}
                   </Button>
@@ -177,6 +200,53 @@ export default function NewOrderPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function ImageDrop({ busy, onFile }: { busy: boolean; onFile: (file: File) => void }) {
+  const { t } = useT();
+  const [over, setOver] = useState(false);
+  return (
+    <Label
+      htmlFor="chat-image"
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        const file = e.dataTransfer.files[0];
+        if (file && !busy) onFile(file);
+      }}
+      className={cn(
+        "group relative flex cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border border-dashed bg-gradient-to-br from-primary/5 via-transparent to-primary/10 p-8 text-center transition-all hover:border-primary/60 hover:shadow-md has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+        over && "border-primary bg-primary/10 shadow-md",
+        busy && "pointer-events-none opacity-70",
+      )}
+    >
+      <span className="grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform group-hover:scale-105">
+        {busy ? <Spinner className="size-6" /> : <ImageUpIcon aria-hidden className="size-6" />}
+      </span>
+      <span className="flex items-center gap-1.5 text-base font-semibold">
+        {busy ? t("new.imageReading") : t("new.imageDrop")}
+        {!busy && <SparklesIcon aria-hidden className="size-4 text-primary" />}
+      </span>
+      <span className="max-w-sm text-sm font-normal text-muted-foreground">{t("new.imageHint")}</span>
+      <input
+        id="chat-image"
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="sr-only"
+        disabled={busy}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = ""; // the same file can be chosen again
+          if (file) onFile(file);
+        }}
+      />
+    </Label>
   );
 }
 

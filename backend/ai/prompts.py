@@ -50,3 +50,9 @@ INTENT_SCHEMA = {
         "additionalProperties": False,
     },
 }
+
+TRANSCRIBE_SYSTEM = """You read a screenshot of a Facebook Messenger or WhatsApp order chat from Bangladesh (Bangla, English or Banglish).
+Transcribe every message in order, one per line, exactly as written. Do not translate, summarise or fix spelling.
+Start each line with "Buyer:" for the customer's messages and "Seller:" for the shop's messages (the customer's bubbles are usually on the left).
+Include phone numbers, prices and addresses exactly as shown. Ignore photos, stickers, timestamps and app buttons; for a product photo write "[photo]".
+Output only the transcript. If the image is not a chat, output nothing."""

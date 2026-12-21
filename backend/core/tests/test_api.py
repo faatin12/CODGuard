@@ -19,6 +19,14 @@ def make_seller(email, control_share=0.0) -> Seller:
     return Seller.objects.create(user=user, shop_name=f"Shop {email}", control_share=control_share)
 
 
+def dataset_png() -> bytes:
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (4, 4)).save(buf, "PNG")
+    return buf.getvalue()
+
+
 ORDER = {"name": "Rakib", "phone": "01712345678", "address": "House 12, Road 5, Dhanmondi, Dhaka",
          "product": "panjabi", "price": 1200}
 
@@ -210,6 +218,34 @@ class OrderFlowTests(ApiTestCase):
     def test_invalid_phone(self):
         resp = self.client.post("/api/orders", {**ORDER, "phone": "12345"}, format="json")
         self.assertEqual(resp.status_code, 400)
+
+    @override_settings(OPENROUTER_API_KEY="k", OPENROUTER_MODEL="m")
+    def test_extract_image_returns_transcript(self):
+        from unittest import mock
+
+        png = SimpleUploadedFile("c.png", dataset_png(), content_type="image/png")
+        with mock.patch("core.api.llm.vision_text", return_value="Buyer: 1200 tk") as vt:
+            resp = self.client.post("/api/orders/extract-image", {"image": png}, format="multipart")
+        self.assertEqual(resp.json(), {"text": "Buyer: 1200 tk"})
+        self.assertTrue(vt.call_args[0][1].startswith("data:image/png;base64,"))
+
+    @override_settings(OPENROUTER_API_KEY="")
+    def test_extract_image_says_when_ai_is_off(self):
+        png = SimpleUploadedFile("c.png", dataset_png(), content_type="image/png")
+        resp = self.client.post("/api/orders/extract-image", {"image": png}, format="multipart")
+        self.assertEqual((resp.status_code, resp.json()["error"]), (503, "ai_not_configured"))
+
+    @override_settings(OPENROUTER_API_KEY="k", OPENROUTER_MODEL="m")
+    def test_extract_image_rejects_non_image_and_failed_read(self):
+        from unittest import mock
+
+        bad = SimpleUploadedFile("c.png", b"not an image", content_type="image/png")
+        self.assertEqual(self.client.post("/api/orders/extract-image", {"image": bad}, format="multipart").status_code, 400)
+        png = SimpleUploadedFile("c.png", dataset_png(), content_type="image/png")
+        with mock.patch("core.api.llm.vision_text", return_value=None):
+            resp = self.client.post("/api/orders/extract-image", {"image": png}, format="multipart")
+        self.assertEqual(resp.status_code, 422)
+        self.assertEqual(resp.json()["error"], "transcribe_failed")
 
     def test_extract_endpoint_saves_nothing(self):
         resp = self.client.post("/api/orders/extract", {"text": demo.SAMPLES["C"]["chat"]}, format="json")

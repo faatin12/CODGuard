@@ -362,5 +362,14 @@
   "orders.outcomesUpload": "Upload outcomes",
   "orders.outcomesDone": "{n} orders updated",
   "orders.outcomesRow": "Row {row}: {msg}",
-  "orders.outcomesEmpty": "No outcome rows were updated."
+  "orders.outcomesEmpty": "No outcome rows were updated.",
+  "new.image": "Screenshot",
+  "new.imageDrop": "Drop a chat screenshot here",
+  "new.imageHint": "or click to choose. PNG or JPG, up to 4 MB. AI reads the chat for you.",
+  "new.imageReading": "Reading screenshot…",
+  "new.imageDone": "Chat read from screenshot. Check the text and details below.",
+  "new.or": "or paste text",
+  "new.imageBig": "Image is larger than 4 MB.",
+  "error.transcribe_failed": "Could not read text from this image. Try a clearer screenshot or paste the chat.",
+  "error.ai_not_configured": "Reading screenshots is not set up on the server. Paste the chat text instead."
 }

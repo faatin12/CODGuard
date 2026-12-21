@@ -1,0 +1,12 @@
+{
+  "lang": "banglish",
+  "product": "headphones",
+  "photo": "Headphones on white background.jpg",
+  "expected": {
+    "name": "Rafi",
+    "phone": "01512345678",
+    "price": 2200,
+    "quantity": 1,
+    "address": "sylhet zindabazar, house 14, ambarkhana road"
+  }
+}

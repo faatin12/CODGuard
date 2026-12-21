@@ -179,8 +179,9 @@ function Sidebar({
     )
   }
 
-  if (isMobile) {
-    return (
+  // The desktop panel below is always rendered (CSS hides it under md) so server HTML and the first
+  // client render agree even when this Suspense boundary hydrates after isMobile has flipped to true.
+  const mobileSheet = isMobile ? (
       <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
         <SheetContent
           dir={dir}
@@ -202,10 +203,11 @@ function Sidebar({
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
       </Sheet>
-    )
-  }
+  ) : null
 
   return (
+    <>
+    {mobileSheet}
     <div
       className="group peer hidden text-sidebar-foreground md:block"
       data-state={state}
@@ -248,6 +250,7 @@ function Sidebar({
         </div>
       </div>
     </div>
+    </>
   )
 }
 

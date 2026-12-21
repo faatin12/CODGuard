@@ -172,6 +172,15 @@ class ExtractSerializer(serializers.Serializer):
     text = serializers.CharField(max_length=10_000)
 
 
+class TranscribeSerializer(serializers.Serializer):
+    image = serializers.ImageField()  # decoded by Pillow, so a renamed non-image is refused
+
+    def validate_image(self, f):
+        if f.size > 4 * 1024 * 1024:
+            raise serializers.ValidationError("Image is larger than 4 MB.")
+        return f
+
+
 class OrderInputSerializer(serializers.Serializer):
     """Shared by the form/paste endpoint, CSV rows and the store webhook."""
     name = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")

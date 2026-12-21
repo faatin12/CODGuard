@@ -1,0 +1,12 @@
+{
+  "lang": "bn",
+  "product": "panjabi",
+  "photo": "Kurta - Mens.jpg",
+  "expected": {
+    "name": "Rakib Hasan",
+    "phone": "01712345678",
+    "price": 1200,
+    "quantity": 1,
+    "address": "বাড়ি ১২, রোড ৫, ধানমন্ডি, ঢাকা"
+  }
+}

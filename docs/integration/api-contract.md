@@ -20,7 +20,7 @@ All endpoints are under `/api/`, **without a trailing slash**. JSON. Session aut
 | POST | `seller/webhook/rotate` | — | `{webhook_token}` (immediately invalidates the old URL) |
 | POST | `buyers/{id}/block` | `{blocked: bool}` | `{id, blocked_by_seller}` (seller-scoped warning flag only; never blocks orders) |
 | POST | `orders/extract` | `{text}` | `Extracted` (nothing saved) |
-| GET | `orders/duplicate?phone=` | — | `{duplicate_of: {id, status, created_at} \| null}` (newest active order for this seller) |
+| POST | `orders/extract-image` | multipart `image` (PNG/JPG/WebP, max 4 MB) | `{text}`: the transcribed chat, nothing saved. The frontend then sends `text` to `orders/extract`. Not an image → `400`; AI not configured (no `OPENROUTER_API_KEY`/model) → `503 {"error": "ai_not_configured"}`; nothing readable → `422 {"error": "transcribe_failed"}`; 30 per hour per seller → `429` |
 | POST | `orders` | `{name, phone, address, product, price, profit?, quantity?, raw_text?}` | `Order` (201). Source is `paste` when `raw_text` is given, else `form`. |
 | POST | `orders/import` | multipart `file`: CSV with header `name,phone,address,product,price[,profit,quantity]`, max 500 rows | `{created, errors:[{row, msg}]}` (row 1 = header) |
 | GET | `orders?status=&recommended=&review=1&overridden=1` | — | `Order[]` (paginated) |

@@ -1,0 +1,12 @@
+{
+  "lang": "bn",
+  "product": "backpack",
+  "photo": "Quechua backpack - A.jpg",
+  "expected": {
+    "name": "Sumaiya Akter",
+    "phone": "01355667788",
+    "price": 1300,
+    "quantity": 1,
+    "address": ""
+  }
+}
