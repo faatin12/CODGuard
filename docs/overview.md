@@ -23,7 +23,7 @@
 | Order input | Paste chat, manual form, CSV upload, generic store webhook. All four call one `create_order()` service. | Four entry points, one code path. |
 | Auth | Django session login, with one pre-seeded demo seller. Data is separated per seller in every query. | Backs up our privacy claim at low cost. |
 | UI language | Bangla first, with an English toggle. | Sellers read Bangla; judges may want English. |
-| Hosting | Frontend on Vercel. Backend and database on a personal VPS (docker compose + Caddy for HTTPS). Vercel rewrites `/api/*` to the VPS. | Same-origin cookies, no CORS setup. Retell webhooks need public HTTPS. |
+| Hosting | Frontend on Vercel. Backend and database on a personal VPS (gunicorn + systemd + Caddy for HTTPS, no Docker; see [deploy/](deploy/README.md)). Vercel rewrites `/api/*` to the VPS. | Same-origin cookies, no CORS setup. Retell webhooks need public HTTPS. |
 
 ## Scope
 
