@@ -64,7 +64,7 @@ UI polls GET /api/orders/{id} until latest_call.outcome is set
 
 ## Deploy
 
-Full step-by-step production guide (Vercel frontend, VPS backend without Docker, every env var): [../deploy.md](../deploy.md).
+Full step-by-step production guide (Vercel frontend, VPS backend without Docker, every env var): [deploy/README.md](../deploy/README.md).
 
 Short version: the frontend is a Vercel project with root `frontend/` and `BACKEND_URL=https://api.<domain>`. The backend runs on a VPS as gunicorn under systemd behind Caddy, with Postgres on the same machine. Django needs `DEBUG=0`, `SECRET_KEY`, `PHONE_ENC_KEY`, `PHONE_HASH_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` (the Vercel origin) and `DATABASE_URL`.
 
