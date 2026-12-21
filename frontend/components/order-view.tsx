@@ -60,9 +60,9 @@ export function OrderView() {
   const callable = order && ((order.status === "assessed" && order.final_action === "call") || order.status === "calling");
 
   return (
-    <div className="flex flex-col gap-6">
-      <Link href={filters ? `/orders?${filters}` : "/orders"} className="-mb-2 flex h-11 w-fit items-center gap-1.5 text-muted-foreground hover:text-foreground">
-        <ArrowLeftIcon aria-hidden className="size-4" />
+    <div className="flex flex-col gap-8 animate-in fade-in-0 slide-in-from-bottom-2 duration-500">
+      <Link href={filters ? `/orders?${filters}` : "/orders"} className="group -mb-4 flex h-11 w-fit items-center gap-1.5 text-muted-foreground transition-colors hover:text-foreground">
+        <ArrowLeftIcon aria-hidden className="size-4 transition-transform group-hover:-translate-x-1" />
         {t("order.back")}
       </Link>
 
@@ -71,12 +71,12 @@ export function OrderView() {
       {order && (
         <>
           <Hero order={order} />
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-            <div className="flex min-w-0 flex-col gap-6">
+          <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="flex min-w-0 flex-col gap-8">
               {order.assessment ? (
                 <>
                   <Recommendation assessment={order.assessment} open={order.status === "assessed"} />
-                  <Card>
+                  <Card className="rounded-2xl shadow-sm ring-1 ring-border/60">
                     <CardHeader>
                       <CardTitle className="text-base">{t("order.earnings")}</CardTitle>
                       <CardDescription>{t("order.earningsHint")}</CardDescription>
@@ -91,18 +91,18 @@ export function OrderView() {
               )}
 
               <Tabs defaultValue="details">
-                <TabsList className="h-11! p-1">
-                  <TabsTrigger value="details" className="h-full! px-4">
+                <TabsList className="h-12! rounded-xl bg-muted/60 p-1">
+                  <TabsTrigger value="details" className="h-full! rounded-lg px-5 data-[state=active]:shadow-sm">
                     {t("order.details")}
                   </TabsTrigger>
-                  <TabsTrigger value="timeline" className="h-full! px-4">
+                  <TabsTrigger value="timeline" className="h-full! rounded-lg px-5 data-[state=active]:shadow-sm">
                     {t("timeline.title")}
                   </TabsTrigger>
-                  <TabsTrigger value="call" className="h-full! px-4">
+                  <TabsTrigger value="call" className="h-full! rounded-lg px-5 data-[state=active]:shadow-sm">
                     {t("call.tab")}
                   </TabsTrigger>
                 </TabsList>
-                <Card className="mt-2">
+                <Card className="mt-3 rounded-2xl shadow-sm ring-1 ring-border/60">
                   <CardContent>
                     <TabsContent value="details">
                       <Details order={order} />
@@ -118,7 +118,7 @@ export function OrderView() {
               </Tabs>
             </div>
 
-            <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
+            <aside className="flex flex-col gap-4 lg:sticky lg:top-20 [&>*]:rounded-2xl [&>*]:shadow-md">
               {callable ? (
                 <CallPanel key={order.id} order={order} onChange={changed}>
                   {actions}
@@ -154,31 +154,32 @@ function Hero({ order }: { order: Order }) {
   const { t, lang } = useT();
   const a = order.assessment;
   return (
-    <Card>
-      <CardContent className="relative flex flex-wrap items-center gap-6">
-        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted text-xl font-semibold">
+    <Card className="relative overflow-hidden rounded-3xl border-0 bg-gradient-to-br from-primary/15 via-card to-card py-0 shadow-lg ring-1 ring-primary/20">
+      <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-primary/15 blur-3xl" />
+      <CardContent className="relative flex flex-wrap items-center gap-x-8 gap-y-6 p-6 sm:p-8">
+        <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-primary/60 text-2xl font-semibold text-primary-foreground shadow-lg shadow-primary/30 ring-4 ring-card">
           {(order.buyer.name || "?").trim().charAt(0).toUpperCase()}
         </span>
-        <div className="min-w-0 flex-1 basis-60">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate text-xl font-semibold">{order.buyer.name || t("orders.unnamed")}</h1>
+        <div className="min-w-0 flex-1 basis-64">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">{order.buyer.name || t("orders.unnamed")}</h1>
             <StatusBadge status={order.status} />
           </div>
-          <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            <span className="num">{t("order.number", { id: order.id })}</span>
-            <span className="num inline-flex items-center gap-1">
-              <PhoneIcon aria-hidden className="size-3.5" />
-              {order.buyer.phone_masked}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <ClockIcon aria-hidden className="size-3.5" />
-              {dateTime(order.created_at, lang)}
-            </span>
+          <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            {[
+              <span key="n" className="num font-medium text-foreground">{t("order.number", { id: order.id })}</span>,
+              <span key="p" className="num inline-flex items-center gap-1.5"><PhoneIcon aria-hidden className="size-3.5" />{order.buyer.phone_masked}</span>,
+              <span key="c" className="inline-flex items-center gap-1.5"><ClockIcon aria-hidden className="size-3.5" />{dateTime(order.created_at, lang)}</span>,
+            ].map((chip) => (
+              <span key={chip.key} className="rounded-full bg-background/70 px-3 py-1 ring-1 ring-border/60 backdrop-blur">
+                {chip}
+              </span>
+            ))}
           </p>
         </div>
-        <div className="flex flex-col">
-          <span className="text-sm text-muted-foreground">{t("order.price")}</span>
-          <span className="num text-2xl font-semibold">{taka(order.price)}</span>
+        <div className="flex flex-col rounded-2xl bg-background/70 px-6 py-4 ring-1 ring-border/60 backdrop-blur">
+          <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">{t("order.price")}</span>
+          <span className="num bg-gradient-to-b from-foreground to-foreground/70 bg-clip-text text-3xl font-semibold text-transparent">{taka(order.price)}</span>
           <span className="num text-sm text-muted-foreground">
             {t("order.profit")} {taka(order.profit)}
           </span>
@@ -192,13 +193,14 @@ function Hero({ order }: { order: Order }) {
 function Recommendation({ assessment: a, open }: { assessment: Assessment; open: boolean }) {
   const { t, lang } = useT();
   return (
-    <Card className="text-base">
-      <CardContent className="flex flex-col gap-6">
+    <Card className="relative overflow-hidden rounded-2xl text-base shadow-sm ring-1 ring-border/60">
+      <span aria-hidden className="absolute inset-y-0 start-0 w-1.5 bg-gradient-to-b from-primary to-primary/30" />
+      <CardContent className="flex flex-col gap-6 ps-8">
         <div className="flex flex-col items-start gap-2">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
             {t("order.recommended")}
           </p>
-          <p className="text-2xl leading-tight font-semibold tracking-tight">{t(`action.${a.recommended}`)}</p>
+          <p className="text-3xl leading-tight font-semibold tracking-tight">{t(`action.${a.recommended}`)}</p>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span>{t("order.returnChance")}</span>
             <RiskBadge level={a.risk_level} p={a.p_return} />
@@ -220,8 +222,10 @@ function Recommendation({ assessment: a, open }: { assessment: Assessment; open:
               const raises = reason.code.endsWith("_up");
               const Icon = raises ? ArrowUpIcon : ArrowDownIcon;
               return (
-                <li key={reason.code} className="flex items-start gap-3 rounded-lg border p-3">
-                  <Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${raises ? "text-destructive" : "text-success"}`} />
+                <li key={reason.code} className="flex items-start gap-3 rounded-xl bg-muted/40 p-3.5 ring-1 ring-border/50 transition-colors hover:bg-muted/70">
+                  <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${raises ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}>
+                    <Icon aria-hidden className="size-4" />
+                  </span>
                   <span>
                     {reason[lang]}
                     <span className="block text-sm text-muted-foreground">{t(raises ? "order.raises" : "order.lowers")}</span>
