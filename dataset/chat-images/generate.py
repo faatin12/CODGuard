@@ -1,7 +1,8 @@
 """Render chats.json as Messenger-style screenshots with a product photo (Wikimedia Commons) in the chat.
 
 Run: backend/.venv/bin/python dataset/chat-images/generate.py
-Writes images/<id>.png and labels.json (the expected fields). Photos are cached in photos/.
+Writes one folder per order: orders/<id>/chat.png, product.jpg (the photo shown in the chat) and order.json
+(language, product, source photo, expected fields).
 """
 import io
 import json
@@ -24,10 +25,8 @@ def font_for(text: str):
 HEAD = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 22)
 
 
-def photo(name: str) -> Image.Image:
-    cache = HERE / "photos" / name.replace(" ", "_")
+def photo(name: str, cache: Path) -> Image.Image:
     if not cache.exists():
-        cache.parent.mkdir(exist_ok=True)
         url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(name) + "?width=360"
         req = urllib.request.Request(url, headers={"User-Agent": "codguard-hackathon/1.0"})
         cache.write_bytes(urllib.request.urlopen(req, timeout=30).read())
@@ -46,10 +45,10 @@ def wrap(draw, text, max_w):
     return lines + [cur]
 
 
-def render(chat: dict) -> Image.Image:
+def render(chat: dict, product: Path) -> Image.Image:
     d0 = ImageDraw.Draw(Image.new("RGB", (1, 1)))
     max_w = int(W * 0.68)
-    items = [("photo", "s", photo(chat["image"]).resize((300, 300)))]  # shop shares the product first
+    items = [("photo", "s", photo(chat["image"], product).resize((300, 300)))]  # shop shares the product first
     for who, text in chat["messages"]:
         items.append(("text", who, wrap(d0, text, max_w - 28)))
     h = 70 + sum(320 if k == "photo" else len(v) * 32 + 22 for k, _, v in items) + PAD
@@ -77,10 +76,11 @@ def render(chat: dict) -> Image.Image:
 
 
 if __name__ == "__main__":
-    (HERE / "images").mkdir(exist_ok=True)
     chats = json.loads((HERE / "chats.json").read_text())
     for c in chats:
-        render(c).save(HERE / "images" / f"{c['id']}.png")
-    labels = {c["id"]: {"lang": c["lang"], "product": c["product"], "expected": c["expected"]} for c in chats}
-    (HERE / "labels.json").write_text(json.dumps(labels, ensure_ascii=False, indent=2))
-    print(f"{len(chats)} images")
+        folder = HERE / "orders" / c["id"]
+        folder.mkdir(parents=True, exist_ok=True)
+        render(c, folder / "product.jpg").save(folder / "chat.png")
+        order = {"lang": c["lang"], "product": c["product"], "photo": c["image"], "expected": c["expected"]}
+        (folder / "order.json").write_text(json.dumps(order, ensure_ascii=False, indent=2) + "\n")
+    print(f"{len(chats)} orders")

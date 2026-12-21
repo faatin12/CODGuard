@@ -1,0 +1,12 @@
+{
+  "lang": "en",
+  "product": "black backpack",
+  "photo": "Eastpak Sugarbush backpack black.jpg",
+  "expected": {
+    "name": "Tanvir Ahmed",
+    "phone": "01912345678",
+    "price": 1500,
+    "quantity": 1,
+    "address": "House 8, Road 3, Sector 7, Uttara, Dhaka"
+  }
+}

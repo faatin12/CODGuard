@@ -1,0 +1,12 @@
+{
+  "lang": "en",
+  "product": "water bottle",
+  "photo": "Metal water bottle.jpg",
+  "expected": {
+    "name": "Arif Khan",
+    "phone": "01612345678",
+    "price": 1200,
+    "quantity": 2,
+    "address": "Flat 3B, House 21, Mohammadpur, Dhaka"
+  }
+}

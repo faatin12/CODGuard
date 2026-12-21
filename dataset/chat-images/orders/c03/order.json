@@ -1,0 +1,12 @@
+{
+  "lang": "banglish",
+  "product": "saree",
+  "photo": "Embroidery on a saree 01.jpg",
+  "expected": {
+    "name": "Nusrat",
+    "phone": "01812345678",
+    "price": 2500,
+    "quantity": 1,
+    "address": "mirpur 10, block C, road 4, dhaka"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "lang": "bn",
+  "product": "wrist watch",
+  "photo": "Sonata wrist watch.jpg",
+  "expected": {
+    "name": "Imran Hossain",
+    "phone": "01722334455",
+    "price": 1500,
+    "quantity": 1,
+    "address": "বাড়ি ৫, লেন ২, বাড্ডা, ঢাকা"
+  }
+}

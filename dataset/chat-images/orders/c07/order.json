@@ -1,0 +1,12 @@
+{
+  "lang": "en",
+  "product": "kurta",
+  "photo": "RR Blue Kurta.jpg",
+  "expected": {
+    "name": "",
+    "phone": "",
+    "price": null,
+    "quantity": 1,
+    "address": ""
+  }
+}
