@@ -62,6 +62,8 @@ UI polls GET /api/orders/{id} until latest_call.outcome is set
 
 **No answer:** the webhook reports a call that is not connected → outcome `no_answer`. The order goes back to the seller's review list. No automatic retry in this build.
 
+**Create the agent with one command (21 Dec):** `cd backend && manage.py create_retell_agent [--webhook-url https://<public-host>/api/hooks/retell]` creates the Retell LLM (prompt with the dynamic variables, `end_call` tool) and the agent (post-call fields `outcome` and `corrected_address`), then prints `RETELL_AGENT_ID` for `backend/.env`. Restart Django afterwards, because settings read the env at start. **Decisions and limits:** Retell has no Bangla language code, so the agent uses `hi-IN` with the Indian voice `11labs-Monika`, and Bangla speech recognition will be weak (change with `--language` / `--voice-id`, or edit the agent in the Retell dashboard). Retell cannot reach `localhost`, so without a public webhook URL (tunnel or VPS) the call works but the outcome never arrives: set it with `--webhook-url` on a new agent or in the dashboard. The text "Chat with the buyer" demo needs neither.
+
 ## Deploy
 
 Full step-by-step production guide (Vercel frontend, VPS backend without Docker, every env var): [deploy/README.md](../deploy/README.md).
