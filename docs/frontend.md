@@ -34,7 +34,7 @@ Restart `npm run dev` after changing `BACKEND_URL`. For `npm run build`, the val
 - `retell-client-js-sdk` for web calls 
 - `next/font` with **Anek Bangla** for Bangla text
 
-Do not add a global state library. Server state lives in SWR; the language choice lives in one React context saved to `localStorage`.
+Do not add a global state library. Server state lives in SWR; the language choice lives in `localStorage`, read by `useT()` through `useSyncExternalStore` in each component (not a context), so components hydrating late inside `<Suspense>` still match the server's Bangla HTML.
 
 ### API access
 

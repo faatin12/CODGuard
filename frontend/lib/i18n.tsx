@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import bn from "@/messages/bn.json";
 import en from "@/messages/en.json";
 import { ApiError } from "@/lib/api";
@@ -30,18 +30,22 @@ function setLang(lang: Lang) {
   listeners.forEach((listener) => listener());
 }
 
-const LangContext = createContext<Lang>("bn");
+// Each component reads the store itself (no context): while a component hydrates, React
+// uses the server snapshot ("bn"), so late-hydrating Suspense boundaries never mismatch.
+function useLang(): Lang {
+  return useSyncExternalStore<Lang>(subscribe, readLang, () => "bn");
+}
 
 export function LangProvider({ children }: { children: React.ReactNode }) {
-  const lang = useSyncExternalStore<Lang>(subscribe, readLang, () => "bn");
+  const lang = useLang();
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
-  return <LangContext value={lang}>{children}</LangContext>;
+  return children;
 }
 
 export function useT() {
-  const lang = useContext(LangContext);
+  const lang = useLang();
   return useMemo(() => {
     const t = (key: MessageKey, vars: Record<string, string | number> = {}) =>
       MESSAGES[lang][key].replace(/\{(\w+)\}/g, (match, name) => String(vars[name] ?? match));

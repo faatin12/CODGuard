@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import {
   CheckIcon,
   CopyIcon,
@@ -51,6 +51,16 @@ const CHANCES: readonly (readonly [string, MessageKey, Learned])[] = [
 ];
 
 // Each section owns its fields, so the nav can show where unsaved changes are.
+function subscribeHash(notify: () => void) {
+  window.addEventListener("hashchange", notify);
+  return () => window.removeEventListener("hashchange", notify);
+}
+
+function readHashSection() {
+  const id = window.location.hash.slice(1);
+  return SECTIONS.some((s) => s.id === id) ? id : "shop";
+}
+
 const SECTIONS: { id: string; label: MessageKey; icon: LucideIcon; fields: string[] }[] = [
   { id: "shop", label: "settings.nav.shop", icon: StoreIcon, fields: ["shop_name"] },
   { id: "costs", label: "settings.nav.costs", icon: WalletIcon, fields: MONEY.map((m) => m[0]) },
@@ -99,11 +109,11 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
   );
   const [form, setForm] = useState<Form>(initial);
   const [busy, setBusy] = useState(false);
-  const [section, setSectionState] = useState(() => {
-    if (typeof window === "undefined") return "shop";
-    const id = window.location.hash.slice(1);
-    return SECTIONS.some((s) => s.id === id) ? id : "shop";
-  });
+  // The hash is read through useSyncExternalStore: the server value is "shop", so the first
+  // client render matches the server HTML, then switches to the section in the URL.
+  const hashSection = useSyncExternalStore(subscribeHash, readHashSection, () => "shop");
+  const [picked, setSectionState] = useState<string | null>(null);
+  const section = picked ?? hashSection;
   const dirtyFields = Object.keys(form).filter((k) => form[k] !== initial[k]);
   const dirty = dirtyFields.length > 0;
 
