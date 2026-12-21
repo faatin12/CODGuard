@@ -46,7 +46,7 @@ export default function SecurityPage() {
   const ready = pw.cur !== "" && pw.next.length >= 8 && pw.next === pw.again;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8 animate-in fade-in-0 slide-in-from-bottom-2 duration-500">
       <PageHeader
         title={tx("Security", "নিরাপত্তা")}
         description={tx("Protect your account and the webhook that feeds it orders.", "আপনার অ্যাকাউন্ট এবং অর্ডার আসার ওয়েবহুক সুরক্ষিত রাখুন।")}
@@ -61,7 +61,7 @@ export default function SecurityPage() {
               type="button"
               aria-current={tab === x.id ? "true" : undefined}
               onClick={() => setTab(x.id)}
-              className={cn("flex h-11 shrink-0 items-center gap-2.5 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground", tab === x.id && "bg-muted font-medium text-foreground")}
+              className={cn("flex h-11 shrink-0 items-center gap-2.5 rounded-xl px-3.5 text-sm text-muted-foreground transition-all hover:bg-muted/70 hover:text-foreground", tab === x.id && "bg-gradient-to-r from-primary/15 to-primary/5 font-medium text-foreground shadow-sm ring-1 ring-primary/25")}
             >
               <x.icon aria-hidden className="size-4" />
               {x.label}
@@ -102,9 +102,9 @@ export default function SecurityPage() {
               setTwoFa(!twoFa);
               preview();
             }}
-            className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", twoFa ? "bg-primary" : "bg-muted-foreground/30")}
+            className={cn("relative h-7 w-12 shrink-0 rounded-full shadow-inner transition-colors", twoFa ? "bg-primary" : "bg-muted-foreground/30")}
           >
-            <span className={cn("absolute top-0.5 left-0.5 size-6 rounded-full bg-white transition-transform", twoFa && "translate-x-5")} />
+            <span className={cn("absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow-md transition-transform", twoFa && "translate-x-5")} />
           </button>
         </div>
       </Section>
@@ -112,8 +112,8 @@ export default function SecurityPage() {
       <Section id="devices" tab={tab} title={tx("Signed-in devices", "সাইন-ইন করা ডিভাইস")} text={tx("Sign out any device you don’t recognise.", "চেনেন না এমন ডিভাইস সাইন আউট করুন।")}>
         <ul className="divide-y">
           {sessions.map((s) => (
-            <li key={s.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-              {s.mobile ? <SmartphoneIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" /> : <LaptopIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />}
+            <li key={s.id} className="flex items-center gap-3 rounded-xl px-2 py-3 transition-colors first:pt-3 last:pb-3 hover:bg-muted/40">
+              {s.mobile ? <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20"><SmartphoneIcon aria-hidden className="size-5" /></span> : <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20"><LaptopIcon aria-hidden className="size-5" /></span>}
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{s.device}{s.current && <Badge className="ml-2" variant="outline">{tx("This device", "এই ডিভাইস")}</Badge>}</p>
                 <p className="text-sm text-muted-foreground">{s.place} · {s.when[lang]}</p>
@@ -138,7 +138,7 @@ export default function SecurityPage() {
       <Section id="activity" tab={tab} title={tx("Recent sign-in activity", "সাম্প্রতিক সাইন-ইন")} text={tx("Failed attempts are rate-limited automatically.", "ব্যর্থ চেষ্টা নিজে থেকেই সীমিত হয়।")}>
         <ul className="divide-y">
           {ACTIVITY.map((a) => (
-            <li key={a.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+            <li key={a.id} className="flex items-center justify-between gap-3 rounded-xl px-2 py-3 transition-colors first:pt-3 last:pb-3 hover:bg-muted/40">
               <div className="min-w-0">
                 <p className="text-sm font-medium">{a.what[lang]}</p>
                 <p className="num text-sm text-muted-foreground">{a.ip} · {a.when[lang]}</p>
@@ -172,10 +172,10 @@ export default function SecurityPage() {
 
 function Section({ id, tab, title, text, children }: { id: string; tab: string; title: string; text: string; children: React.ReactNode }) {
   return (
-    <Card id={`sec-${id}`} hidden={tab !== id}>
+    <Card id={`sec-${id}`} hidden={tab !== id} className="rounded-2xl shadow-sm ring-1 ring-border/60">
       <CardContent className="flex flex-col gap-4">
         <div>
-          <h2 className="text-base font-semibold">{title}</h2>
+          <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{text}</p>
         </div>
         {children}
