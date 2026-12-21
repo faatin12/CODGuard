@@ -43,6 +43,11 @@ def _error(code: str, http=status.HTTP_409_CONFLICT, **extra) -> Response:
 
 def _user_payload(user) -> dict:
     seller = getattr(user, "seller", None)
+    if seller is None and (user.is_staff or user.is_superuser):
+        seller, _ = Seller.objects.get_or_create(
+            user=user,
+            defaults={"shop_name": "CODGuard Admin"},
+        )
     return {
         "user": {"id": user.pk, "email": user.email},
         "seller": {"id": seller.pk, "shop_name": seller.shop_name} if seller else None,
@@ -58,7 +63,13 @@ class SellerView(APIView):
     def get_seller(self) -> Seller:
         seller = getattr(self.request.user, "seller", None)
         if seller is None:
-            raise PermissionDenied("This account has no seller profile.")
+            if self.request.user.is_staff or self.request.user.is_superuser:
+                seller, _ = Seller.objects.get_or_create(
+                    user=self.request.user,
+                    defaults={"shop_name": "CODGuard Admin"},
+                )
+            else:
+                raise PermissionDenied("This account has no seller profile.")
         return seller
 
     def orders(self):

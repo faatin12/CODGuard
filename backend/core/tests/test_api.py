@@ -148,6 +148,24 @@ class AuthTests(ApiTestCase):
         user.save()
         self.assertEqual(post().status_code, 404)
 
+    def test_superuser_login_creates_seller_profile(self):
+        user = get_user_model().objects.create_superuser(
+            "admin",
+            "admin@codguard.app",
+            "Admin@CODGuard2026!",
+        )
+        client = APIClient()
+        client.get("/api/auth/csrf")
+        response = client.post(
+            "/api/auth/login",
+            {"email": "admin@codguard.app", "password": "Admin@CODGuard2026!"},
+            format="json",
+            HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["seller"]["shop_name"], "CODGuard Admin")
+        self.assertTrue(hasattr(user, "seller"))
+
 
 class OrderFlowTests(ApiTestCase):
     def test_create_returns_assessment_with_masked_phone(self):

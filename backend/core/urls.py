@@ -15,6 +15,7 @@ urlpatterns = [
     path("seller/webhook/rotate", api.RotateWebhookView.as_view()),
     path("buyers/<int:pk>/block", api.BlockBuyerView.as_view()),
     path("orders/extract", api.ExtractView.as_view()),
+    path("orders/extract-image", api.TranscribeView.as_view()),
     path("orders/duplicate", api.DuplicateCheckView.as_view()),
     path("orders/import", api.OrdersImportView.as_view()),
     path("orders/outcomes/import", api.OutcomesImportView.as_view()),

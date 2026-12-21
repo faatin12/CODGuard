@@ -70,6 +70,7 @@ copy .env.example .env        # then set DEBUG=1; keys may stay empty in develop
 On macOS/Linux use `.venv/bin/python`. Admin: http://localhost:8000/admin/ (create an admin with `createsuperuser`).
 
 - **Demo login:** `demo@codguard.app` / `12345678`. Set `DEMO_PASSWORD` in `backend/.env` to change it, then run `seed_demo` again (orders are kept). `seed_demo --reset` rebuilds the demo data.
+- **Local admin login:** `admin@codguard.app` / `Admin@CODGuard2026!`. This is a local-development account and should be changed before production use.
 - **Tests:** `.\.venv\Scripts\python manage.py test`
 - **Startup:** `config/wsgi.py` loads the risk model in a background thread, because the first load takes about 6 s and would otherwise delay the first order after every restart.
 - **Retrain the model:** `.\.venv\Scripts\python -m ml.train` (rewrites `ml/model.joblib` and `ml/EVAL.md`; commit both).
