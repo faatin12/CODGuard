@@ -9,6 +9,7 @@ import { LoadError } from "@/components/load-error";
 import { PageHeader } from "@/components/page-header";
 import { PAGE_SIZES, PaginationBar } from "@/components/pagination-bar";
 import { RiskBadge } from "@/components/risk-badge";
+import { ChatButton } from "@/components/chat-dialog";
 import { StatusBadge } from "@/components/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -167,7 +168,7 @@ function Orders() {
           </EmptyContent>
         </Empty>
       )}
-      {data && data.count > 0 && <OrdersTable orders={data.results.map(applyLocalStatus)} />}
+      {data && data.count > 0 && <OrdersTable orders={data.results.map(applyLocalStatus)} onChange={() => mutate()} />}
       {data && (
         <PaginationBar
           page={page}
@@ -212,7 +213,7 @@ function statusLabel(order: Order, t: ReturnType<typeof useT>["t"]) {
   return order.status === "assessed" && order.final_action === "call" ? t("status.call") : undefined;
 }
 
-function OrdersTable({ orders }: { orders: Order[] }) {
+function OrdersTable({ orders, onChange }: { orders: Order[]; onChange: () => void }) {
   const filters = useSearchParams().toString(); // the open order links back to the same page and filters
   const href = (id: number) => `/orders/${id}${filters && `?${filters}`}`;
   const { t, lang } = useT();
@@ -229,7 +230,8 @@ function OrdersTable({ orders }: { orders: Order[] }) {
               <TableHead>{t("orders.col.risk")}</TableHead>
               <TableHead>{t("orders.col.action")}</TableHead>
               <TableHead>{t("orders.status")}</TableHead>
-              <TableHead className="pr-4 text-right">{t("order.created")}</TableHead>
+              <TableHead className="text-right">{t("order.created")}</TableHead>
+              <TableHead className="pr-4"><span className="sr-only">{t("chat.start")}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -262,7 +264,15 @@ function OrdersTable({ orders }: { orders: Order[] }) {
                   <TableCell>
                     <StatusBadge status={order.status} label={statusLabel(order, t)} />
                   </TableCell>
-                  <TableCell className="pr-4 text-right text-xs text-muted-foreground">{dateTime(order.created_at, lang)}</TableCell>
+                  <TableCell className="text-right text-xs text-muted-foreground">{dateTime(order.created_at, lang)}</TableCell>
+                  <TableCell className="pr-4 text-right">
+                    {(order.status === "assessed" || order.status === "calling") && (
+                      // The row opens the order on click; the dialog is a child here, so its clicks must stop too.
+                      <span onClick={(e) => e.stopPropagation()}>
+                        <ChatButton order={order} onChange={onChange} className="h-8 px-3 text-xs" />
+                      </span>
+                    )}
+                  </TableCell>
                 </TableRow>
               );
             })}

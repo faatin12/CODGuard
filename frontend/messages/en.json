@@ -360,9 +360,10 @@
   "error.ai_not_configured": "Reading screenshots is not set up on the server. Paste the chat text instead.",
   "chat.start": "Chat with the buyer",
   "chat.title": "Chat with the buyer",
-  "chat.text": "Test mode: an AI agent confirms the order. Type the replies as the buyer.",
+  "chat.text": "Demo of how it might look: an AI agent plays the shop, you type the buyer's replies.",
   "chat.placeholder": "Type the buyer's reply",
   "chat.send": "Send",
   "error.chat_unavailable": "The chat agent is not available. Try again, or phone the buyer yourself.",
-  "error.chat_not_found": "This chat has ended."
+  "error.chat_not_found": "This chat has ended.",
+  "chat.demo": "Demo"
 }

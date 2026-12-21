@@ -15,7 +15,7 @@ type Turn = { call_id: string; reply: string; done: boolean; outcome: string | n
 type Msg = { from: "agent" | "buyer"; text: string };
 
 /** Text stand-in for the call: an OpenRouter agent confirms the order, the person at the keyboard plays the buyer. */
-export function ChatButton({ order, onChange, disabled }: { order: Order; onChange: (order: Order) => void; disabled?: boolean }) {
+export function ChatButton({ order, onChange, disabled, className }: { order: Order; onChange: (order: Order) => void; disabled?: boolean; className?: string }) {
   const { t, errorText } = useT();
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -25,7 +25,9 @@ export function ChatButton({ order, onChange, disabled }: { order: Order; onChan
   const callId = useRef<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
 
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [msgs, busy]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [msgs, busy]);
 
   async function turn(message: string) {
     setBusy(true);
@@ -66,17 +68,21 @@ export function ChatButton({ order, onChange, disabled }: { order: Order; onChan
 
   return (
     <>
-      <Button variant="outline" className="h-11 gap-2 text-base" disabled={disabled} onClick={start}>
+      <Button variant="outline" className={cn("h-11 gap-2 text-base", className)} disabled={disabled} onClick={start}>
         <MessageCircleIcon aria-hidden />
         {t("chat.start")}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-lg">{t("chat.title")}</DialogTitle>
-            <DialogDescription>{t("chat.text")}</DialogDescription>
+        <DialogContent showCloseButton={false} className="w-[340px] max-w-[calc(100%-2rem)] gap-0 overflow-hidden rounded-[2.5rem] border-[10px] border-neutral-900 bg-background p-0 sm:max-w-[340px]">
+          <span aria-hidden className="mx-auto mt-2 block h-5 w-24 rounded-full bg-neutral-900" />
+          <DialogHeader className="gap-0.5 border-b px-4 pb-3 pt-2 text-left">
+            <DialogTitle className="flex items-center gap-2 text-base">
+              {t("chat.title")}
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800">{t("chat.demo")}</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs">{t("chat.text")}</DialogDescription>
           </DialogHeader>
-          <div role="log" aria-live="polite" className="flex h-72 flex-col gap-2 overflow-y-auto rounded-lg bg-muted/60 p-3">
+          <div role="log" aria-live="polite" className="flex h-80 flex-col gap-2 overflow-y-auto bg-muted/60 p-3">
             {msgs.map((m, i) => (
               <p
                 key={i}
@@ -91,23 +97,26 @@ export function ChatButton({ order, onChange, disabled }: { order: Order; onChan
             {busy && <p className="self-start text-sm text-muted-foreground">…</p>}
             <div ref={end} />
           </div>
-          {outcome ? (
-            <>
-              <p role="status" className="text-center font-semibold">
-                {t(`outcome.${outcome}` as never)}
-              </p>
-              <Button className="h-11" onClick={() => setOpen(false)}>
-                {t("call.close")}
-              </Button>
-            </>
-          ) : (
-            <form onSubmit={submit} className="flex gap-2">
-              <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={t("chat.placeholder")} aria-label={t("chat.placeholder")} className="h-11" />
-              <Button type="submit" className="h-11" disabled={busy || !text.trim()} aria-label={t("chat.send")}>
-                <SendIcon aria-hidden />
-              </Button>
-            </form>
-          )}
+          <div className="flex flex-col gap-2 p-3">
+            {outcome ? (
+              <>
+                <p role="status" className="text-center text-sm font-semibold">
+                  {t(`outcome.${outcome}` as never)}
+                </p>
+                <Button className="h-11" onClick={() => setOpen(false)}>
+                  {t("call.close")}
+                </Button>
+              </>
+            ) : (
+              <form onSubmit={submit} className="flex gap-2">
+                <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={t("chat.placeholder")} aria-label={t("chat.placeholder")} className="h-11" />
+                <Button type="submit" className="h-11" disabled={busy || !text.trim()} aria-label={t("chat.send")}>
+                  <SendIcon aria-hidden />
+                </Button>
+              </form>
+            )}
+            <span aria-hidden className="mx-auto mt-1 block h-1 w-24 rounded-full bg-neutral-900/80" />
+          </div>
         </DialogContent>
       </Dialog>
     </>
