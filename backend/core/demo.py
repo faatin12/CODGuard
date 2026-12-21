@@ -8,6 +8,7 @@ DEMO_SHOP = "Nusrat's Closet"
 SAMPLES = {
     "A": {
         "phone": "01711000001",
+        "product": "salwar kameez",
         "chat": (
             "Buyer: আপু, নীল সালোয়ার কামিজটা ১৮০০ টাকায় নিব।\n"
             "Buyer: ঠিক আছে, অর্ডার কনফার্ম করেন।\n"
@@ -17,6 +18,7 @@ SAMPLES = {
     },
     "B": {
         "phone": "01811000002",
+        "product": "panjabi",
         "chat": (
             "Buyer: bhai ei panjabi ta koto?\n"
             "Buyer: thik ache, 1500 tk te nibo.\n"
@@ -26,6 +28,7 @@ SAMPLES = {
     },
     "C": {
         "phone": "01911000003",
+        "product": "leather handbag",
         "chat": (
             "Buyer: I want the leather handbag for 3500 taka.\n"
             "Buyer: Okay, confirm it.\n"

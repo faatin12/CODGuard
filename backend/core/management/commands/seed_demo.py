@@ -30,7 +30,17 @@ OTHER_BUYERS = [
     ("Mehedi Hasan", "01612000110", "Agrabad, Chattogram"),
     ("Rupa Khatun", "01512000111", "kushtia sadar"),
 ]
-PRODUCTS = ["three-piece", "panjabi", "saree", "lipstick set", "kurti", "handbag", "baby dress", "face cream"]
+# Each product only sells at prices a Bangladeshi shop would plausibly ask for it.
+PRODUCTS = {
+    "three-piece": [1800, 2400, 3200],
+    "panjabi": [850, 1200, 1500],
+    "saree": [1800, 2400, 3200],
+    "lipstick set": [650, 850],
+    "kurti": [850, 1200, 1500],
+    "handbag": [1500, 2400, 3200],
+    "baby dress": [650, 850, 1200],
+    "face cream": [650, 850],
+}
 
 
 class Command(BaseCommand):
@@ -62,6 +72,7 @@ class Command(BaseCommand):
 
             for key, sample in demo.SAMPLES.items():
                 fields = extract(sample["chat"])["fields"]
+                fields["product"] = fields["product"] or sample["product"]  # the AI may be off in this environment
                 services.create_order(seller, fields, source=Order.Source.PASTE, raw_text=sample["chat"])
 
         self.stdout.write(self.style.SUCCESS(
@@ -88,8 +99,9 @@ class Command(BaseCommand):
         return plan
 
     def _past_order(self, seller, rng, name, phone, address, outcome_hint, when):
-        fields = {"name": name, "phone": phone, "address": address, "product": rng.choice(PRODUCTS),
-                  "price": float(rng.choice([650, 850, 1200, 1500, 1800, 2400, 3200]))}
+        product = rng.choice(list(PRODUCTS))
+        fields = {"name": name, "phone": phone, "address": address, "product": product,
+                  "price": float(rng.choice(PRODUCTS[product]))}
         order = services.create_order(seller, fields, source=rng.choice(["paste", "form", "csv"]))
         Order.objects.filter(pk=order.pk).update(created_at=when)
         order.refresh_from_db()

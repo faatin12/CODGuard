@@ -3,7 +3,7 @@
 1. Regex every BD mobile number and normalize it (Bangla digits, spaces, dashes, +88).
 2. Replace each number with <PHONE> before anything goes to the LLM.
 3. Regex the price and a few labelled fields (name, address) as a fallback.
-4. Ask OpenRouter for name, address, product, price, quantity; LLM values win when present.
+4. Ask OpenRouter for name, address, product, price, quantity; when it answers, its values win, even empty ones.
 The seller always confirms or edits the fields before the order is created.
 """
 
@@ -121,12 +121,13 @@ def extract(text: str) -> dict:
 
     result = llm.json_call(prompts.EXTRACT_SYSTEM, masked, prompts.EXTRACT_SCHEMA)
     if result:
+        # The model read the whole chat, so its empty answer ("no address yet", "no agreed price") beats
+        # a regex guess that may have picked up the seller's words. The phone stays regex-only.
         for key in ("name", "address", "product"):
             value = (result.get(key) or "").strip()
-            if value and PHONE_TOKEN not in value:
-                fields[key] = value
-        if isinstance(result.get("price"), (int, float)) and result["price"] > 0:
-            fields["price"] = float(result["price"])
+            fields[key] = "" if PHONE_TOKEN in value else value
+        price = result.get("price")
+        fields["price"] = float(price) if isinstance(price, (int, float)) and price > 0 else None
         if isinstance(result.get("quantity"), int) and result["quantity"] > 0:
             fields["quantity"] = result["quantity"]
 

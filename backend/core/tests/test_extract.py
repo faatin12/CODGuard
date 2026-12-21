@@ -83,6 +83,15 @@ class LlmPrivacyTests(SimpleTestCase):
         self.assertEqual(out["fields"]["phone"], "01712345678")
         self.assertTrue(out["llm_used"])
 
+    def test_empty_llm_answer_clears_regex_guess(self):
+        # The regex takes "দিন" (from the seller's "give name and address") as the address and 1800 as the price.
+        chat = "Buyer: ব্যাগটা কত?\nSeller: 1800 টাকা। ঠিকানা দিন\nBuyer: পরে জানাবো"
+        reply = {"name": "", "address": "", "product": "bag", "price": None, "quantity": 1}
+        with mock.patch("ai.llm.json_call", return_value=reply):
+            out = extract.extract(chat)
+        self.assertEqual((out["fields"]["address"], out["fields"]["price"]), ("", None))
+        self.assertEqual(extract.extract(chat)["fields"]["price"], 1800.0)  # no key: the regex guess stays
+
 
 class AddressTests(SimpleTestCase):
     def test_area_implies_district(self):
