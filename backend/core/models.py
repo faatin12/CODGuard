@@ -124,6 +124,7 @@ class CallAttempt(models.Model):
     class Mode(models.TextChoices):
         WEB = "web"
         PHONE = "phone"
+        CHAT = "chat"  # text stand-in for a call, played by OpenRouter
 
     class Status(models.TextChoices):
         CREATED = "created"

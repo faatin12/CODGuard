@@ -1,5 +1,6 @@
 """Order services. Every entry point (paste, form, CSV, store webhook, admin, demo) goes through here."""
 
+import uuid
 import random
 from dataclasses import dataclass
 
@@ -170,6 +171,38 @@ def start_call(order: Order, mode: str) -> tuple[CallAttempt, str | None]:
     order.status = Status.CALLING
     order.save(update_fields=["status"])
     return call, started.access_token
+
+
+def chat_turn(order: Order, call_id: str | None, message: str) -> tuple[CallAttempt, dict]:
+    """One step of the text chat that stands in for a Retell call. call_id None starts a new chat."""
+    from ai import chat
+
+    if call_id is None:
+        if order.status not in {Status.ASSESSED, Status.CALLING}:
+            raise ServiceError("order_not_callable")
+        call, transcript = None, ""
+    else:
+        call = order.calls.filter(retell_call_id=call_id, mode=CallAttempt.Mode.CHAT).first()
+        if call is None or call.status == CallAttempt.Status.ENDED or not message.strip():
+            raise ServiceError("chat_not_found")
+        transcript = f"{call.transcript}\nUser: {message.strip()}".strip()
+    turn = chat.next_turn(order, transcript)
+    if turn is None:
+        raise ServiceError("chat_unavailable")  # nothing saved yet, so the seller can retry
+    transcript = f"{transcript}\nAgent: {turn['reply']}".strip()
+    if call is None:
+        _record_choice(order, Action.CALL)
+        call = CallAttempt.objects.create(order=order, retell_call_id=f"chat-{uuid.uuid4().hex}",
+                                          mode=CallAttempt.Mode.CHAT, status=CallAttempt.Status.ONGOING)
+        order.status = Status.CALLING
+        order.save(update_fields=["status"])
+    if turn["done"]:
+        record_call_result(call, status=CallAttempt.Status.ENDED, outcome=turn["outcome"],
+                           corrected_address=turn["corrected_address"] or None, transcript=transcript)
+    else:
+        call.transcript = transcript
+        call.save(update_fields=["transcript"])
+    return call, turn
 
 
 def record_call_result(call: CallAttempt, *, status: str | None = None, outcome: str | None = None,

@@ -17,6 +17,7 @@ import { RetellWebClient } from "retell-client-js-sdk";
 import { toast } from "sonner";
 import useSWR from "swr";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ChatButton } from "@/components/chat-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -152,7 +153,7 @@ export function CallPanel({
 
   return (
     <>
-    {!(unavailable && phase === "idle") && (
+    {(
     <Card>
       <CardHeader>
         <CardTitle className="text-base">{t("call.title")}</CardTitle>
@@ -171,10 +172,13 @@ export function CallPanel({
           </Button>
         ) : (
           <>
-            <Button className="h-11 gap-2 text-base" disabled={phase !== "idle"} onClick={() => start("web")}>
-              <MicIcon aria-hidden />
-              {t(order.latest_call ? "call.again" : "call.web")}
-            </Button>
+            {!unavailable && (
+              <Button className="h-11 gap-2 text-base" disabled={phase !== "idle"} onClick={() => start("web")}>
+                <MicIcon aria-hidden />
+                {t(order.latest_call ? "call.again" : "call.web")}
+              </Button>
+            )}
+            <ChatButton order={order} onChange={onChange} disabled={phase !== "idle"} />
             {me?.phone_calls_enabled && (
               <Button variant="outline" className="h-11 gap-2 text-base" disabled={phase !== "idle"} onClick={() => start("phone")}>
                 <PhoneIcon aria-hidden />

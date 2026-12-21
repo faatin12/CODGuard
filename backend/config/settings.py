@@ -114,7 +114,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
-    "DEFAULT_THROTTLE_RATES": {"store_webhook": "60/min", "register": "5/hour", "transcribe": "30/hour"},
+    "DEFAULT_THROTTLE_RATES": {"store_webhook": "60/min", "register": "5/hour", "transcribe": "30/hour", "chat": "300/hour"},
     # Proxies in front of Django (1 behind Caddy), so DRF throttles by the real client IP.
     "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
 }
