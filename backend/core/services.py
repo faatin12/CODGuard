@@ -15,13 +15,14 @@ from ml import features as features_mod
 from ml import model as model_mod
 
 from . import crypto, demo
-from .models import Assessment, Buyer, CallAttempt, Order, Seller
+from .models import Assessment, Buyer, CallAttempt, Order, Seller, new_webhook_token
 
 Action = Assessment.Action
 Status = Order.Status
 Outcome = CallAttempt.Outcome
 
 OPEN_STATUSES = {Status.ASSESSED, Status.CALLING, Status.AWAITING_ADVANCE}
+ACTIVE_STATUSES = {Status.NEW, Status.ASSESSED, Status.CALLING, Status.AWAITING_ADVANCE, Status.SHIPPED}
 CONFIRMING_OUTCOMES = {Outcome.CONFIRMED, Outcome.WRONG_ADDRESS}
 
 
@@ -191,7 +192,7 @@ def record_call_result(call: CallAttempt, *, status: str | None = None, outcome:
     call.save()
 
     order = call.order
-    if outcome and order.status == Status.CALLING:
+    if order.status == Status.CALLING and (outcome or status == CallAttempt.Status.FAILED):
         order.status = Status.CANCELLED if outcome == Outcome.CANCELLED else Status.ASSESSED
         if order.status == Status.CANCELLED:
             order.resolved_at = timezone.now()
@@ -217,6 +218,45 @@ def update_address(order: Order, address: str) -> Order:
     order.address_raw, order.district, order.thana = address, place.district, place.thana
     order.save(update_fields=["address_raw", "district", "thana"])
     return order
+
+
+def find_open_order_by_phone(seller: Seller, phone_raw: str) -> Order | None:
+    """Return the newest open order from the same buyer for this seller, or None."""
+    phone = crypto.normalize_phone(phone_raw or "")
+    if not phone:
+        return None
+    phone_hash = crypto.hash_phone(phone)
+    return (
+        Order.objects.filter(seller=seller, buyer__phone_hash=phone_hash, status__in=ACTIVE_STATUSES)
+        .order_by("-created_at", "-id")
+        .first()
+    )
+
+
+def cancel_order(order: Order) -> Order:
+    """Cancel an order that has not been delivered, returned, or already cancelled."""
+    if order.status == Status.CANCELLED:
+        raise ServiceError("order_cancelled")
+    if order.status in {Status.DELIVERED, Status.RETURNED}:
+        raise ServiceError("order_closed")
+    order.status = Status.CANCELLED
+    order.resolved_at = timezone.now()
+    order.save(update_fields=["status", "resolved_at"])
+    return order
+
+
+def set_buyer_blocked(buyer: Buyer, blocked: bool) -> Buyer:
+    """Seller-side warning flag only. Never auto-blocks or cancels orders."""
+    buyer.blocked_by_seller = blocked
+    buyer.save(update_fields=["blocked_by_seller"])
+    return buyer
+
+
+def rotate_webhook_token(seller: Seller) -> Seller:
+    """Generate a new webhook token, immediately invalidating the previous URL."""
+    seller.webhook_token = new_webhook_token()
+    seller.save(update_fields=["webhook_token"])
+    return seller
 
 
 def record_outcome(order: Order, outcome: str) -> Order:

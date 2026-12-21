@@ -6,7 +6,7 @@ import json
 import logging
 
 from django.conf import settings
-from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth import authenticate, get_user_model, login, logout, update_session_auth_hash
 from django.db import IntegrityError, transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -28,7 +28,7 @@ from ai import retell
 from . import demo, services
 from . import serializers as s
 from .auth import login_blocked
-from .models import CallAttempt, Order, Seller
+from .models import Buyer, CallAttempt, Order, Seller
 from .simulate import simulate_outcomes
 
 log = logging.getLogger(__name__)
@@ -172,6 +172,18 @@ class MeView(APIView):
         })
 
 
+class PasswordChangeView(APIView):
+    def post(self, request):
+        data = s.PasswordChangeSerializer(data=request.data, context={"user": request.user})
+        data.is_valid(raise_exception=True)
+        if not request.user.check_password(data.validated_data["current_password"]):
+            return _error("invalid_credentials", status.HTTP_400_BAD_REQUEST)
+        request.user.set_password(data.validated_data["new_password"])
+        request.user.save(update_fields=["password"])
+        update_session_auth_hash(request, request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 # ---------------------------------------------------------------- seller settings
 
 
@@ -191,14 +203,48 @@ class SettingsView(SellerView):
         return Response(self._payload(seller))
 
 
+class RotateWebhookView(SellerView):
+    def post(self, request):
+        seller = services.rotate_webhook_token(self.get_seller())
+        return Response({"webhook_token": seller.webhook_token})
+
+
+# ---------------------------------------------------------------- buyers
+
+
+class BlockBuyerView(SellerView):
+    def post(self, request, pk):
+        buyer = get_object_or_404(Buyer, pk=pk, seller=self.get_seller())
+        data = s.BlockBuyerSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        services.set_buyer_blocked(buyer, data.validated_data["blocked"])
+        return Response({"id": buyer.pk, "blocked_by_seller": buyer.blocked_by_seller})
+
+
 # ---------------------------------------------------------------- orders
+
+
+class DuplicateCheckView(SellerView):
+    def get(self, request):
+        phone = request.query_params.get("phone", "")
+        dup = services.find_open_order_by_phone(self.get_seller(), phone)
+        return Response({
+            "duplicate_of": (
+                {"id": dup.pk, "status": dup.status, "created_at": dup.created_at.isoformat()} if dup else None
+            )
+        })
 
 
 class ExtractView(SellerView):
     def post(self, request):
         data = s.ExtractSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        return Response(extract_mod.extract(data.validated_data["text"]))
+        result = extract_mod.extract(data.validated_data["text"])
+        dup = services.find_open_order_by_phone(self.get_seller(), result["fields"].get("phone", ""))
+        result["duplicate_of"] = (
+            {"id": dup.pk, "status": dup.status, "created_at": dup.created_at.isoformat()} if dup else None
+        )
+        return Response(result)
 
 
 class OrdersView(SellerView):
@@ -211,6 +257,8 @@ class OrdersView(SellerView):
             qs = qs.filter(assessment__recommended=q["recommended"], is_control=False)
         if q.get("review") in {"1", "true"}:
             qs = services.review_only(qs)
+        if q.get("overridden") in {"1", "true"}:
+            qs = qs.filter(assessment__overridden=True, is_control=False)
         paginator = OrdersPagination()
         page = paginator.paginate_queryset(qs, request, view=self)
         return paginator.get_paginated_response(s.OrderSerializer(page, many=True).data)
@@ -286,6 +334,16 @@ class AddressView(_OrderAction):
 
     def act(self, order, d):
         services.update_address(order, d["address"])
+
+
+class CancelView(SellerView):
+    def post(self, request, pk):
+        order = self.get_order(pk)
+        try:
+            services.cancel_order(order)
+        except services.ServiceError as exc:
+            return _error(str(exc))
+        return self.order_response(order)
 
 
 # ---------------------------------------------------------------- CSV

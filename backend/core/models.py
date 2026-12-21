@@ -39,6 +39,7 @@ class Buyer(models.Model):
     phone_enc = models.TextField()
     phone_last3 = models.CharField(max_length=3)
     name = models.CharField(max_length=120, blank=True)
+    blocked_by_seller = models.BooleanField(default=False, help_text="Seller-side warning flag only; never blocks orders.")
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["seller", "phone_hash"], name="uniq_buyer_per_seller")]
