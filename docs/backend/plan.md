@@ -21,7 +21,7 @@ Each phase leaves the server runnable and its tests green. Later phases depend o
 | 9 | API | `core/api.py`, `core/serializers.py`, `core/urls.py` | Every endpoint in the API contract; seller isolation via one base class | Done |
 | 10 | Retell | `ai/retell.py`, webhook view | web/phone call creation, signature check, `call_analyzed` → CallAttempt + Order | Signature check tested with the real SDK; needs Retell keys and an agent for a live call |
 | 11 | Demo commands | `core/management/commands/seed_demo.py`, `simulate_outcomes.py` | Demo seller, history, samples A/B/C | Done |
-| 12 | Tests | `core/tests/` | The list in README "Tests" | Done, 50 tests pass |
+| 12 | Tests | `core/tests/` | The list in README "Tests" | Done, 73 tests pass |
 
 ## Decisions made while planning
 
@@ -36,6 +36,7 @@ Recorded here and in the matching spec doc.
 7. **No pandas.** Training uses numpy + scikit-learn only; one fewer large dependency.
 8. **Demo sample phones are never control orders** when `DEMO_MODE=1`, so the live demo always shows a recommendation.
 9. **Unauthenticated requests get 401**, not DRF's default 403, so the frontend's "401 → /login" rule works.
+10. **UX API gaps closed (21 Dec).** Added `POST orders/{id}/cancel`, `Order.call_count`, `Order.events` (derived from stored timestamps without a new table; control orders never expose `recommended` or `overridden`), `Extracted.duplicate_of`, `GET orders/duplicate?phone=` (server-side `phone_hash` lookup across active orders), `?overridden=1` on `GET orders`, `Buyer.blocked_by_seller` + `POST buyers/{id}/block` (warning flag only), `POST seller/webhook/rotate`, `POST auth/password`, and resetting `calling` → `assessed` when Retell reports `call_ended` with `call_status: error` and no outcome. `record_outcome` already allows switching `delivered`/`returned`.
 
 ## Open items
 

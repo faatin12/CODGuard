@@ -64,11 +64,11 @@ UI polls GET /api/orders/{id} until latest_call.outcome is set
 
 ## Deploy
 
-**VPS** (`docker-compose.yml` at the repo root):
+**VPS** (`docker-compose.yml` and `Caddyfile` at the repo root):
 
-- `db`: postgres:16 with a volume
-- `api`: Django, gunicorn, runs `migrate` and `collectstatic` on start
-- `caddy`: automatic HTTPS for `api.<domain>`, reverse proxy to api:8000
+- `db`: postgres:16 with a volume (`POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` env vars with dev defaults)
+- `api`: Django, gunicorn, runs `migrate` and `collectstatic` on start (`env_file: ./backend/.env`)
+- `caddy`: automatic HTTPS for `API_DOMAIN` (e.g. `api.<domain>`), reverse proxy to `api:8000`
 
 **Vercel:** the project root is `frontend/`. Env vars: `BACKEND_URL=https://api.<domain>`, `NEXT_PUBLIC_DEMO=1`.
 

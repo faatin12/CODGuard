@@ -85,6 +85,10 @@ All entry points call these. Nothing else writes orders.
 - `start_call(order, mode)` / `record_advance(order, payment_id)`: record the decision if none yet, then act. A paid advance sets `shipped`.
 - `record_call_result(call, ...)`: from the Retell webhook. `cancelled` → order `cancelled`; any other outcome → back to `assessed` for the seller (confirmed: press Ship; wrong_address: accept the corrected address; no_answer/unclear: shows in the Review tab).
 - `update_address(order, address)`: accepts a corrected address; re-scores district/thana but does not re-assess.
+- `cancel_order(order)`: marks an order `cancelled` (sets `resolved_at`). Rejects already cancelled (`order_cancelled`) and delivered/returned (`order_closed`).
+- `find_open_order_by_phone(seller, phone)`: hashes the normalized phone and finds the seller's newest active order (`new`, `assessed`, `calling`, `awaiting_advance`, `shipped`). Used by `orders/extract` to return `duplicate_of`.
+- `set_buyer_blocked(buyer, blocked)`: toggles `Buyer.blocked_by_seller` (per-seller warning flag only; never blocks orders).
+- `rotate_webhook_token(seller)`: generates a new `webhook_token`, immediately invalidating the previous URL.
 - `record_outcome(order, outcome)`: delivered/returned, from any state except `cancelled`. A later call corrects an earlier one. Outcomes feed the learned EV parameters (see [ai-and-decision.md](ai-and-decision.md)).
 
 All writes that fail because of the order's state raise `ServiceError`; the API answers `409 {"error": "<code>"}`.
