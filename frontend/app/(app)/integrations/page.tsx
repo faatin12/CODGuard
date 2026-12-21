@@ -23,7 +23,7 @@ export default function IntegrationsPage() {
   const url = data ? `${window.location.origin}/api/hooks/orders/${data.webhook_token}` : "https://…/api/hooks/orders/<token>";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8 animate-in fade-in-0 slide-in-from-bottom-2 duration-500">
       <PageHeader
         title={t("integrations.title")}
         description={t("integrations.text")}
@@ -43,8 +43,8 @@ export default function IntegrationsPage() {
               aria-current={g.id === id ? "true" : undefined}
               onClick={() => setId(g.id)}
               className={cn(
-                "flex shrink-0 items-center gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-muted lg:shrink",
-                g.id === id && "border-primary bg-primary/5",
+                "flex shrink-0 items-center gap-3 rounded-2xl bg-card p-3 text-left shadow-sm ring-1 ring-border/60 transition-all hover:-translate-y-0.5 hover:shadow-md hover:ring-primary/30 lg:shrink",
+                g.id === id && "bg-gradient-to-r from-primary/15 to-primary/5 ring-primary/40",
               )}
             >
               <Logo guide={g} />
@@ -64,7 +64,7 @@ export default function IntegrationsPage() {
 
 function Logo({ guide, size = "size-9" }: { guide: Guide; size?: string }) {
   return (
-    <span className={cn("flex shrink-0 items-center justify-center gap-1 rounded-md border bg-white", size, guide.logos && guide.logos.length > 1 && "w-auto px-2")}>
+    <span className={cn("flex shrink-0 items-center justify-center gap-1 rounded-xl bg-white shadow-sm ring-1 ring-border/60", size, guide.logos && guide.logos.length > 1 && "w-auto px-2")}>
       {guide.logos ? (
         guide.logos.map((l) => (
           // eslint-disable-next-line @next/next/no-img-element
@@ -81,12 +81,12 @@ function GuideView({ guide, url }: { guide: Guide; url: string }) {
   const { t, lang } = useT();
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <Card>
+      <Card className="rounded-2xl shadow-sm ring-1 ring-border/60">
         <CardContent className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
             <Logo guide={guide} size="size-11" />
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold">{guide.name}</h2>
+              <h2 className="text-xl font-semibold tracking-tight">{guide.name}</h2>
               <p className="mt-1 text-sm text-muted-foreground">{guide.summary[lang]}</p>
             </div>
           </div>
@@ -100,12 +100,12 @@ function GuideView({ guide, url }: { guide: Guide; url: string }) {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="rounded-2xl shadow-sm ring-1 ring-border/60">
         <CardContent>
           <ol className="flex flex-col gap-5">
             {guide.steps.map((s, i) => (
               <li key={i} className="flex gap-3">
-                <span className="num grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-medium text-primary">{i + 1}</span>
+                <span className="num grid size-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary/25 to-primary/10 text-sm font-semibold text-primary ring-1 ring-primary/20">{i + 1}</span>
                 <div className="min-w-0">
                   <h3 className="text-sm font-medium">{s.title[lang]}</h3>
                   <p className="mt-0.5 text-sm text-muted-foreground">{s.text[lang]}</p>
@@ -135,7 +135,7 @@ function Snippet({ label, code }: { label: string; code: string }) {
     }
   }
   return (
-    <Card>
+    <Card className="rounded-2xl shadow-sm ring-1 ring-border/60">
       <CardContent className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-sm font-medium">{label}</h3>
@@ -144,7 +144,7 @@ function Snippet({ label, code }: { label: string; code: string }) {
             {done ? t("common.copied") : t("common.copy")}
           </Button>
         </div>
-        <pre className="num overflow-x-auto rounded-md border bg-muted/50 p-4 text-sm leading-relaxed" tabIndex={0} lang="en">
+        <pre className="num overflow-x-auto rounded-xl bg-muted/50 p-4 text-sm leading-relaxed ring-1 ring-border/60" tabIndex={0} lang="en">
           <code>{code}</code>
         </pre>
       </CardContent>
