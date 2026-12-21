@@ -73,7 +73,7 @@ export default function SettingsPage() {
   const { t } = useT();
   const { data, error, mutate } = useSWR<FullSettings>("/api/seller/settings", get);
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex max-w-5xl flex-col gap-8 animate-in fade-in-0 slide-in-from-bottom-2 duration-500">
       <PageHeader title={t("settings.title")} description={t("settings.subtitle")} />
       {error && !data && <LoadError error={error} onRetry={() => mutate()} />}
       {!data && !error && (
@@ -181,8 +181,8 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
                     aria-current={active ? "page" : undefined}
                     onClick={() => setSection(id)}
                     className={cn(
-                      "flex h-11 w-full items-center gap-2.5 rounded-md px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                      active && "bg-muted font-medium text-foreground",
+                      "flex h-11 w-full items-center gap-2.5 rounded-xl px-3.5 text-sm whitespace-nowrap text-muted-foreground transition-all hover:bg-muted/70 hover:text-foreground",
+                      active && "bg-gradient-to-r from-primary/15 to-primary/5 font-medium text-foreground shadow-sm ring-1 ring-primary/25",
                     )}
                   >
                     <Icon aria-hidden className={cn("size-4", active && "text-primary")} />
@@ -202,7 +202,7 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
 
         <form id="settings-form" ref={formRef} noValidate onSubmit={save} className="min-w-0">
           <Panel id="shop" active={section} title={t("settings.shopTitle")} text={t("settings.shopText")}>
-            <Card>
+            <Card className="rounded-2xl shadow-sm ring-1 ring-border/60">
               <CardContent className="flex flex-col gap-5">
                 {input("shop_name", "settings.shop", { type: "text" })}
                 <div className="flex flex-col gap-1.5">
@@ -215,7 +215,7 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
           </Panel>
 
           <Panel id="costs" active={section} title={t("settings.costs")} text={t("settings.costsText")}>
-            <Card>
+            <Card className="rounded-2xl shadow-sm ring-1 ring-border/60">
               <CardContent className="grid gap-5 sm:grid-cols-2">
                 {MONEY.map(([name, label, hint]) => input(name, label, { hint: t(hint), prefix: "৳" }))}
               </CardContent>
@@ -223,7 +223,7 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
           </Panel>
 
           <Panel id="model" active={section} title={t("settings.chances")} text={t("settings.chancesText")}>
-            <Card>
+            <Card className="rounded-2xl shadow-sm ring-1 ring-border/60">
               <CardContent className="divide-y">
                 {CHANCES.map(([name, label, key]) => {
                   const rate = data.learned[key];
@@ -260,7 +260,7 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
           </Panel>
 
           <Panel id="rules" active={section} title={t("settings.bandTitle")} text={t("settings.bandText")}>
-            <Card>
+            <Card className="rounded-2xl shadow-sm ring-1 ring-border/60">
               <CardContent className="grid gap-5 sm:grid-cols-2">
                 {input("uncertain_band", "settings.band", { hint: t("settings.bandHint"), prefix: "৳" })}
                 {input("control_share", "settings.control", {
@@ -281,7 +281,7 @@ function SettingsForm({ data, onSaved }: { data: FullSettings; onSaved: (s: Full
         </form>
       </div>
 
-      <div className="sticky bottom-0 z-30 -mx-4 border-t bg-background sm:-mx-6">
+      <div className="sticky bottom-0 z-30 -mx-4 border-t bg-background/80 shadow-[0_-8px_24px_-12px_rgb(0_0_0/0.15)] backdrop-blur-md sm:-mx-6">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <span className="text-sm text-muted-foreground" role="status">
             {dirty ? t("settings.unsaved") : t("settings.upToDate")}
@@ -306,7 +306,7 @@ function Panel({ id, active, title, text, children }: { id: string; active: stri
   return (
     <section data-section={id} hidden={id !== active} aria-labelledby={`h-${id}`} className="flex flex-col gap-4">
       <div>
-        <h2 id={`h-${id}`} className="text-lg font-semibold tracking-tight">
+        <h2 id={`h-${id}`} className="text-xl font-semibold tracking-tight">
           {title}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">{text}</p>
@@ -342,7 +342,7 @@ function Integrations({ data }: { data: FullSettings }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
+      <Card className="rounded-2xl shadow-sm ring-1 ring-border/60">
         <CardContent className="flex flex-col gap-3">
           <div>
             <Label htmlFor="webhook">{t("settings.webhook")}</Label>
@@ -358,7 +358,7 @@ function Integrations({ data }: { data: FullSettings }) {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="rounded-2xl shadow-sm ring-1 ring-border/60">
         <CardContent className="flex flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -370,13 +370,13 @@ function Integrations({ data }: { data: FullSettings }) {
               {copied === "body" ? t("common.copied") : t("common.copy")}
             </Button>
           </div>
-          <pre className="num overflow-x-auto rounded-md border bg-muted/50 p-4 text-sm leading-relaxed" tabIndex={0} lang="en">
+          <pre className="num overflow-x-auto rounded-xl bg-muted/50 p-4 text-sm leading-relaxed ring-1 ring-border/60" tabIndex={0} lang="en">
             <code>{EXAMPLE_BODY}</code>
           </pre>
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="rounded-2xl shadow-sm ring-1 ring-border/60">
         <CardContent className="divide-y">
           <StatusRow title={t("settings.calls")} text={t("settings.callsText")} on={me?.phone_calls_enabled} />
           <StatusRow title={t("settings.demoMode")} text={t("settings.demoModeText")} on={me?.demo_mode} />
@@ -411,7 +411,7 @@ function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg bg-muted p-1">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-xl bg-muted/60 p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -421,8 +421,8 @@ function Segmented<T extends string>({
           lang={o.lang}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-9 min-w-20 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:text-foreground",
-            value === o.value && "bg-background font-medium text-foreground ring-1 ring-border",
+            "h-9 min-w-20 rounded-lg px-3 text-sm text-muted-foreground transition-colors hover:text-foreground",
+            value === o.value && "bg-background font-medium text-foreground shadow-sm ring-1 ring-border",
           )}
         >
           {o.label}
@@ -438,7 +438,7 @@ function AccountPanel() {
   const logout = useLogout();
   return (
     <div className="flex flex-col gap-4">
-      <Card>
+      <Card className="rounded-2xl shadow-sm ring-1 ring-border/60">
         <CardContent className="divide-y">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-5">
             <div>
@@ -474,7 +474,7 @@ function AccountPanel() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="rounded-2xl shadow-sm ring-1 ring-border/60">
         <CardContent className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-medium">{t("nav.logout")}</p>

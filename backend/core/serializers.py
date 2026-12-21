@@ -213,6 +213,11 @@ class CallSerializer(serializers.Serializer):
     mode = serializers.ChoiceField(choices=CallAttempt.Mode.values)
 
 
+class ChatSerializer(serializers.Serializer):
+    call_id = serializers.CharField(max_length=100, required=False, allow_null=True)
+    message = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+
+
 class AdvanceSerializer(serializers.Serializer):
     payment_id = serializers.CharField(max_length=100)
 

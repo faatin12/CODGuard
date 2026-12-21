@@ -6,9 +6,9 @@ Both prompts receive chat text with every phone number already replaced by <PHON
 EXTRACT_SYSTEM = """You read Facebook Messenger order chats from Bangladesh. They may be in Bangla, English or Banglish (Bangla in Latin letters).
 Return the order details as JSON. Rules:
 - name: the buyer's name in Latin letters (transliterate Bangla names, e.g. রাকিব হাসান -> Rakib Hasan). Empty string if not given.
-- address: the delivery address exactly as the buyer wrote it, joined into one line. Empty string if not given. Do not invent missing parts.
+- address: the delivery address exactly as the buyer wrote it, joined into one line. Empty string if not given, or if the buyer says they will give it later ("address pore dibo", "ঠিকানা পরে দিব"). Do not invent missing parts.
 - product: short product name in English (e.g. "panjabi", "black backpack"). Empty string if unclear.
-- price: the total amount the buyer agreed to pay, in taka, as a number. If a unit price and quantity are given, multiply. null if no price was agreed.
+- price: the total amount the buyer agreed to pay, in taka, as a number. If a unit price and quantity are given, multiply. null if the buyer did not clearly accept a price (a seller quote the buyer called too high, or a buyer who will "let you know later", is not agreed).
 - quantity: number of items, 1 if not stated.
 Phone numbers are hidden as <PHONE>; ignore them."""
 

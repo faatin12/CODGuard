@@ -6,7 +6,12 @@
 2. Replace the phone in the text with `<PHONE>` **before** any LLM call, so the buyer's number never goes to OpenRouter.
 3. Regex the price (`৳`, `tk`, `taka`, Bangla digits ০–৯ → ASCII).
 4. Send the masked text to OpenRouter with a JSON schema: `name, address, product, price, quantity`. Use `response_format` json_schema with temperature 0.
+   When the LLM answers, its values win for name, address, product, price and quantity, **including empty ones**: "no address yet" or "no agreed price" clears a regex guess that may have picked up the seller's words (e.g. "ঠিকানা দিন"). The phone is always regex-only. Decision: the model reads the whole chat and the regex does not, so a deliberate empty answer is more reliable than a regex hit.
 5. If the LLM fails or times out (5 s), return the regex fields only. The seller fills the rest in the form.
+
+### Chat agent (demo stand-in for the call)
+
+`ai/chat.py` asks OpenRouter (same `llm.json_call`, same fallback model) for the next turn of a confirmation chat: JSON `{reply, done, outcome, corrected_address}` with `outcome` in `pending | confirmed | cancelled | wrong_address | unclear`. The prompt gets the order's dynamic variables (shop, product, amount, address; never the phone). Replies are in the buyer's language, Bangla by default. Exact prompt: `SYSTEM` in `ai/chat.py`. Throttled by scope `chat` (300/hour) because each turn costs money.
 
 ### Chat screenshots
 

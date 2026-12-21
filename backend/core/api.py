@@ -305,6 +305,8 @@ class OrdersView(SellerView):
 
 class OrderDetailView(SellerView):
     def get(self, request, pk):
+        order = self.get_order(pk)
+        services.sync_call(order)
         return Response(s.OrderSerializer(self.get_order(pk)).data)
 
 
@@ -343,6 +345,16 @@ class CallView(_OrderAction):
             log.exception("Retell call creation failed for order %s", order.pk)
             return _error("call_provider_error", status.HTTP_502_BAD_GATEWAY)
         return Response({"call_id": call.retell_call_id, "access_token": token}, status=status.HTTP_201_CREATED)
+
+
+class ChatView(_OrderAction):
+    serializer_class = s.ChatSerializer
+    throttle_classes = [ScopedRateThrottle]  # each turn costs money
+    throttle_scope = "chat"
+
+    def act(self, order, d):
+        call, turn = services.chat_turn(order, d.get("call_id"), d["message"])
+        return Response({"call_id": call.retell_call_id, **turn})
 
 
 class AdvanceView(_OrderAction):

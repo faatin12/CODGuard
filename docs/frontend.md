@@ -87,7 +87,7 @@ Do not add a global state library. Server state lives in SWR; the language choic
 **Call panel** (shown after the seller presses Call):
 
 1. `POST /api/orders/{id}/calls {mode:"web"}` → returns `access_token`.
-2. `retellWebClient.startCall({ accessToken })`. Show a live call state (connecting / talking / ended). Show the agent and user talking indicators from SDK events.
+2. `retellWebClient.startCall({ accessToken, callId: call_id })` (retell-client-js-sdk 3.x also needs `callId`, which `POST calls` already returns; without it the call fails with "requires the gateway transport and callId"). Show a live call state (connecting / talking / ended). Show the agent and user talking indicators from SDK events.
 3. On `call_ended`, poll `GET /api/orders/{id}` every 2 s, for up to 30 s, until `latest_call.outcome` is set. The outcome arrives through the Retell webhook to Django.
 4. Show the outcome badge and any corrected address, with an "Accept new address" button.
 
@@ -146,3 +146,9 @@ Decisions: every guide is badged "Preview" because only the generic webhook (`PO
 ## Security page (partial preview)
 
 `/security` (sidebar, Account group) is a split view: a section nav (tabs on phones) with one panel at a time. **Password change** (`POST /api/auth/password`) and **Webhook token regeneration** (`POST /api/seller/webhook/rotate`, with confirm dialog) are live and persist on the backend. **Two-step verification**, **signed-in devices**, and **recent sign-in activity** remain preview-only (labeled "Preview" and showing a toast), because the backend has no 2FA, session-list, or login-activity endpoints. Real protections today: login throttling, register rate limit, password change, and webhook token rotation.
+
+## Chat with the buyer (test stand-in for the call)
+
+`ChatButton` (`components/chat-dialog.tsx`), next to the Call buttons in `CallPanel`, opens a chat dialog. An OpenRouter agent (`backend/ai/chat.py`) reads back product, amount and address; the person at the keyboard types the buyer's replies. When the agent finishes, the outcome and any corrected address are stored like a Retell call's, the order leaves `calling`, and the existing "Use this address" button applies the address. **Decision:** reuse `CallAttempt` (new mode `chat`, `retell_call_id` = `chat-<uuid>`, transcript kept server-side) instead of a new table, so the order page, history and summary need no change. Needs `OPENROUTER_API_KEY`; without it the endpoint answers `chat_unavailable`. Buyer messages are capped at 8 turns, then the outcome is `unclear`. Rate limit: 300 chat turns/hour per seller.
+
+Update (21 Dec): the chat is labelled **Demo** (a mockup of how it might look, not a shipped feature) and opens in a phone-shaped frame. `ChatButton` is also in the desktop `/orders` table, in a last column, for orders in `assessed` or `calling` (phone-size cards have none: the whole card is a link). A wrapper stops click bubbling, because the dialog is a child of the clickable row. Browser-tested with the demo account: greeting, buyer reply, `confirmed` outcome, order refreshed. Bug found in that test: an effect returned the value of `scrollIntoView` and crashed the page; fixed.

@@ -19,7 +19,7 @@ backend/
     crypto.py        phone normalize/hash/encrypt/mask
     demo.py          demo login and Sample A/B/C chats
     simulate.py      demo outcome simulation
-    management/commands/  seed_demo, simulate_outcomes
+    management/commands/  seed_demo, simulate_outcomes, create_retell_agent
     tests/
   ai/
     extract.py       regex + OpenRouter extraction
@@ -27,7 +27,8 @@ backend/
     address.py       address quality score
     llm.py           OpenRouter JSON call with fallback model
     prompts.py       exact prompts and JSON schemas
-    retell.py        create web/phone call, verify webhook, parse events
+    retell.py        create web/phone call, verify webhook, parse events, fetch a call's result
+    chat.py          text chat agent (OpenRouter) that stands in for the call in demos
   ml/
     generate.py      synthetic order generator
     train.py         fit logistic regression, write model.joblib + EVAL.md
@@ -100,6 +101,9 @@ All writes that fail because of the order's state raise `ServiceError`; the API 
 - `start_phone_call(order)` → `client.call.create_phone_call(from_number, to_number, override_agent_id, retell_llm_dynamic_variables)`.
 - `verify_signature(raw_body, signature)` → the SDK's verify helper on the exact raw body. The webhook view answers 401 when it fails.
 - `parse_event(payload)` → on `call_analyzed`, read `call_analysis.custom_analysis_data` (outcome, corrected_address) and the transcript. An unknown outcome becomes `unclear`. A phone call that never connected (`call_status: not_connected` or a `dial_*` disconnection reason) becomes `no_answer`.
+- `fetch_event(call_id)` → `call.retrieve`, returns the same `CallEvent` as the webhook. `services.sync_call` uses it in `GET /api/orders/{id}` for an order in `calling` whose call has no outcome, so local demos work without a public webhook URL. Errors are logged and ignored.
+- `manage.py create_retell_agent` creates the Retell LLM and agent (see [../integration/README.md](../integration/README.md#retell)).
+- **Chat stand-in:** `POST /api/orders/{id}/chat` (`ChatView`, throttle scope `chat`, 300/hour) runs one turn of `ai/chat.py`: OpenRouter plays the agent from the transcript so far and answers `{reply, done, outcome, corrected_address}`. The transcript is kept in a `CallAttempt` with `mode=chat` and `retell_call_id=chat-<uuid>`; when `done`, `record_call_result` stores the outcome like a Retell call. Model failure → 409 `chat_unavailable` and nothing is saved. At most 8 buyer turns, then `unclear`.
 - Missing `RETELL_API_KEY`/`RETELL_AGENT_ID` → `POST /calls` answers 503 `calls_not_configured`; a Retell API error → 502 `call_provider_error`.
 
 The webhook (`core.api.retell_webhook`) is a plain CSRF-exempt Django view, signature-checked, no session.

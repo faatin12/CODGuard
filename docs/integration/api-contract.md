@@ -30,6 +30,7 @@ All endpoints are under `/api/`, **without a trailing slash**. JSON. Session aut
 | GET | `orders/{id}` | — | `Order` |
 | POST | `orders/{id}/decision` | `{action, note?}` | `Order` |
 | POST | `orders/{id}/calls` | `{mode: "web" \| "phone"}` | `{call_id, access_token?}` (201). 503 `calls_not_configured` without Retell keys; 409 `phone_calls_disabled`. |
+| POST | `orders/{id}/chat` | `{call_id?, message?}` (no `call_id` starts a chat) | `{call_id, reply, done, outcome, corrected_address}`. An OpenRouter agent plays the confirmation call in text; a `CallAttempt` with `mode: "chat"` is created and, when `done`, gets the outcome and corrected address exactly like a Retell call. 409 `chat_unavailable` (model failed; nothing saved), `chat_not_found`, `order_not_callable`. |
 | POST | `orders/{id}/advance` | `{payment_id}` | `Order` |
 | POST | `orders/{id}/outcome` | `{outcome: "delivered" \| "returned"}` | `Order` (also allowed on `delivered`/`returned` to fix a wrong tap; `409 order_cancelled` if cancelled) |
 | POST | `orders/{id}/address` | `{address}` | `Order` (accepts a corrected address from a call; not re-assessed) |
@@ -57,7 +58,7 @@ type Order = {
     reasons: { code: string; bn: string; en: string }[];
     final_action: Action | null; overridden: boolean;
   };
-  latest_call: null | { mode: "web" | "phone"; status: string; outcome: string | null; corrected_address: string | null };
+  latest_call: null | { mode: "web" | "phone" | "chat"; status: string; outcome: string | null; corrected_address: string | null };
   call_count: number;
   events: { type: "created" | "assessed" | "decided" | "overridden" | "call_started" | "call_ended" | "advance_requested" | "advance_paid" | "shipped" | "outcome" | "cancelled"; at: string | null; detail: string | null }[];
   advance_payment_id: string | null;

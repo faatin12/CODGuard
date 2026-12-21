@@ -486,3 +486,27 @@ class DemoSampleTests(TestCase):
                 order.refresh_from_db()
                 got = services.assess_order(order)
                 self.assertEqual(got.recommended, action, f"{key} at {hour}:00, p={got.p_return}")
+
+
+class ChatTests(ApiTestCase):
+    def test_chat_confirms_and_updates_order(self):
+        from unittest import mock
+
+        order = self.create()
+        url = f"/api/orders/{order['id']}/chat"
+        hello = {"reply": "Hi", "done": False, "outcome": None, "corrected_address": ""}
+        bye = {"reply": "Thanks", "done": True, "outcome": "wrong_address", "corrected_address": "House 3, Bogura"}
+        with mock.patch("ai.chat.next_turn", side_effect=[hello, bye]):
+            first = self.client.post(url, {}, format="json").json()
+            last = self.client.post(url, {"call_id": first["call_id"], "message": "wrong address"}, format="json").json()
+        self.assertTrue(last["done"])
+        got = self.client.get(f"/api/orders/{order['id']}").json()
+        self.assertEqual(got["latest_call"]["outcome"], "wrong_address")
+        self.assertEqual(got["latest_call"]["corrected_address"], "House 3, Bogura")
+        self.assertEqual(got["status"], "assessed")
+
+    def test_chat_unavailable_changes_nothing(self):
+        order = self.create()
+        resp = self.client.post(f"/api/orders/{order['id']}/chat", {}, format="json")
+        self.assertEqual(resp.json()["error"], "chat_unavailable")
+        self.assertEqual(self.client.get(f"/api/orders/{order['id']}").json()["status"], "assessed")

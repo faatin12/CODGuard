@@ -127,3 +127,18 @@ def parse_event(payload: dict) -> CallEvent | None:
         transcript=call.get("transcript"),
         disconnection_reason=reason,
     )
+
+
+def fetch_event(call_id: str) -> CallEvent | None:
+    """Ask Retell for the call's current state (when the webhook cannot reach us, e.g. on localhost).
+
+    Same result as the webhook: call_analyzed once the analysis is there, call_ended when only the hang-up is known.
+    """
+    call = _client().call.retrieve(call_id).model_dump(mode="json")
+    if (call.get("call_analysis") or {}).get("custom_analysis_data"):
+        event = "call_analyzed"
+    elif call.get("call_status") in {"ended", "error", "not_connected"}:
+        event = "call_ended"
+    else:
+        return None
+    return parse_event({"event": event, "call": call})

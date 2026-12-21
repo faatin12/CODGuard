@@ -71,7 +71,7 @@ export type Order = {
   /** Always null for control orders. */
   assessment: Assessment | null;
   latest_call: null | {
-    mode: "web" | "phone";
+    mode: "web" | "phone" | "chat";
     status: string;
     outcome: "confirmed" | "cancelled" | "wrong_address" | "no_answer" | "unclear" | null;
     corrected_address: string | null;

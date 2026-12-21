@@ -23,6 +23,7 @@ urlpatterns = [
     path("orders/<int:pk>", api.OrderDetailView.as_view()),
     path("orders/<int:pk>/decision", api.DecisionView.as_view()),
     path("orders/<int:pk>/calls", api.CallView.as_view()),
+    path("orders/<int:pk>/chat", api.ChatView.as_view()),
     path("orders/<int:pk>/advance", api.AdvanceView.as_view()),
     path("orders/<int:pk>/outcome", api.OutcomeView.as_view()),
     path("orders/<int:pk>/address", api.AddressView.as_view()),
