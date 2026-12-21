@@ -16,7 +16,7 @@ All endpoints are under `/api/`, **without a trailing slash**. JSON. Session aut
 | GET | `auth/me` | — | `{user, seller, demo_mode, phone_calls_enabled}` |
 | GET / PATCH | `seller/settings` | settings fields | settings + `webhook_token` + `learned: {a, p_c, b, p_a, n: {a, p_c, b, p_a}, min_n}` (a rate is `null` until there is data) |
 | POST | `orders/extract` | `{text}` | `Extracted` (nothing saved) |
-| POST | `orders/extract-image` | multipart `image` (PNG/JPG/WebP, max 4 MB) | `{text}`: the transcribed chat, nothing saved. The frontend then sends `text` to `orders/extract`. Not an image → `400`; nothing readable → `422 {"error": "transcribe_failed"}`; 30 per hour per seller → `429` |
+| POST | `orders/extract-image` | multipart `image` (PNG/JPG/WebP, max 4 MB) | `{text}`: the transcribed chat, nothing saved. The frontend then sends `text` to `orders/extract`. Not an image → `400`; AI not configured (no `OPENROUTER_API_KEY`/model) → `503 {"error": "ai_not_configured"}`; nothing readable → `422 {"error": "transcribe_failed"}`; 30 per hour per seller → `429` |
 | POST | `orders` | `{name, phone, address, product, price, profit?, quantity?, raw_text?}` | `Order` (201). Source is `paste` when `raw_text` is given, else `form`. |
 | POST | `orders/import` | multipart `file`: CSV with header `name,phone,address,product,price[,profit,quantity]`, max 500 rows | `{created, errors:[{row, msg}]}` (row 1 = header) |
 | GET | `orders?status=&recommended=&review=1` | — | `Order[]` (paginated) |

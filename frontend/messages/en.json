@@ -356,5 +356,6 @@
   "new.imageDone": "Chat read from screenshot. Check the text and details below.",
   "new.or": "or paste text",
   "new.imageBig": "Image is larger than 4 MB.",
-  "error.transcribe_failed": "Could not read text from this image. Try a clearer screenshot or paste the chat."
+  "error.transcribe_failed": "Could not read text from this image. Try a clearer screenshot or paste the chat.",
+  "error.ai_not_configured": "Reading screenshots is not set up on the server. Paste the chat text instead."
 }

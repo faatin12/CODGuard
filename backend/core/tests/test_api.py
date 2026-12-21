@@ -219,6 +219,7 @@ class OrderFlowTests(ApiTestCase):
         resp = self.client.post("/api/orders", {**ORDER, "phone": "12345"}, format="json")
         self.assertEqual(resp.status_code, 400)
 
+    @override_settings(OPENROUTER_API_KEY="k", OPENROUTER_MODEL="m")
     def test_extract_image_returns_transcript(self):
         from unittest import mock
 
@@ -228,6 +229,13 @@ class OrderFlowTests(ApiTestCase):
         self.assertEqual(resp.json(), {"text": "Buyer: 1200 tk"})
         self.assertTrue(vt.call_args[0][1].startswith("data:image/png;base64,"))
 
+    @override_settings(OPENROUTER_API_KEY="")
+    def test_extract_image_says_when_ai_is_off(self):
+        png = SimpleUploadedFile("c.png", dataset_png(), content_type="image/png")
+        resp = self.client.post("/api/orders/extract-image", {"image": png}, format="multipart")
+        self.assertEqual((resp.status_code, resp.json()["error"]), (503, "ai_not_configured"))
+
+    @override_settings(OPENROUTER_API_KEY="k", OPENROUTER_MODEL="m")
     def test_extract_image_rejects_non_image_and_failed_read(self):
         from unittest import mock
 

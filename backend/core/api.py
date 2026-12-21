@@ -208,6 +208,8 @@ class TranscribeView(SellerView):
     throttle_scope = "transcribe"
 
     def post(self, request):
+        if not llm.enabled():
+            return _error("ai_not_configured", status.HTTP_503_SERVICE_UNAVAILABLE)
         data = s.TranscribeSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         f = data.validated_data["image"]
