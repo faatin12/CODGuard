@@ -31,10 +31,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ApiError, get, send } from "@/lib/api";
+import { get, send } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { callCount } from "@/lib/mock-calls";
-import { setStatusLocally } from "@/lib/mock-status";
 import type { Action, Order, SellerSettings } from "@/lib/types";
 
 const ACTIONS: Action[] = ["ship", "call", "advance"];
@@ -68,14 +66,7 @@ export function OrderActions({ order, onChange }: { order: Order; onChange: (ord
   async function fixOutcome(outcome: "delivered" | "returned") {
     setBusy("fix");
     try {
-      let next: Order;
-      try {
-        next = await send<Order>(`/api/orders/${order.id}/outcome`, { outcome });
-      } catch (error) {
-        if (!(error instanceof ApiError) || error.code !== "order_closed") throw error;
-        next = setStatusLocally(order, outcome); // the API does not allow a change yet
-      }
-      onChange(next);
+      onChange(await send<Order>(`/api/orders/${order.id}/outcome`, { outcome }));
       toast.success(t("order.saved"));
     } catch (error) {
       toast.error(errorText(error));
@@ -87,14 +78,7 @@ export function OrderActions({ order, onChange }: { order: Order; onChange: (ord
   async function cancel() {
     setBusy("cancel");
     try {
-      let next: Order;
-      try {
-        next = await send<Order>(`/api/orders/${order.id}/cancel`);
-      } catch (error) {
-        if (!(error instanceof ApiError) || ![404, 405].includes(error.status)) throw error;
-        next = setStatusLocally(order, "cancelled"); // endpoint not built yet
-      }
-      onChange(next);
+      onChange(await send<Order>(`/api/orders/${order.id}/cancel`));
       toast.success(t("order.cancelled"));
     } catch (error) {
       toast.error(errorText(error));
@@ -149,9 +133,10 @@ export function OrderActions({ order, onChange }: { order: Order; onChange: (ord
             <CallResult order={order} {...panel} />
             {order.final_action === "call" ? (
               <AfterCall
-                orderId={order.id}
+                callCount={order.call_count}
                 called={order.latest_call !== null}
                 failed={order.latest_call?.outcome === "no_answer" || order.latest_call?.outcome === "unclear"}
+                buyerCancelled={order.latest_call?.outcome === "cancelled"}
                 {...panel}
               />
             ) : (
@@ -168,13 +153,21 @@ export function OrderActions({ order, onChange }: { order: Order; onChange: (ord
     }
   })();
 
+  const cancelPrimary = order.latest_call?.outcome === "cancelled";
   return (
     <Card>
       <CardContent className="flex flex-col gap-5">
         {body}
         <Confirm
           trigger={
-            <Button variant="ghost" className="h-11 w-full justify-start gap-2 text-muted-foreground hover:text-destructive">
+            <Button
+              variant={cancelPrimary ? "destructive" : "ghost"}
+              className={
+                cancelPrimary
+                  ? "h-11 w-full justify-center gap-2 text-base"
+                  : "h-11 w-full justify-start gap-2 text-muted-foreground hover:text-destructive"
+              }
+            >
               <BanIcon aria-hidden />
               {t("order.cancel")}
             </Button>
@@ -318,20 +311,34 @@ function Decide({ order, busy, run }: PanelProps & { order: Order }) {
   );
 }
 
-function AfterCall({ called, failed, orderId, busy, run }: PanelProps & { called: boolean; failed?: boolean; orderId?: number }) {
+function AfterCall({
+  called,
+  failed,
+  buyerCancelled,
+  callCount,
+  busy,
+  run,
+}: PanelProps & { called: boolean; failed?: boolean; buyerCancelled?: boolean; callCount: number }) {
   const { t } = useT();
   return (
     <section className="flex flex-col gap-3">
       {called ? (
         <Heading
           title={t("order.decide")}
-          text={failed ? `${t("order.tried")} ${t("order.triedCount", { n: Math.max(1, orderId ? callCount(orderId) : 1) })}` : undefined}
+          text={
+            buyerCancelled
+              ? t("order.buyerCancelledText")
+              : failed
+                ? `${t("order.tried")} ${t("order.triedCount", { n: Math.max(1, callCount) })}`
+                : undefined
+          }
         />
       ) : (
         <Heading title={t("order.decide")} text={t("order.callText")} />
       )}
       <div className="flex flex-col gap-2">
         <Button
+          variant={buyerCancelled ? "ghost" : "default"}
           className="h-11 gap-2 text-base"
           loading={busy === key("decision", "ship")}
           disabled={busy !== null}
@@ -340,16 +347,18 @@ function AfterCall({ called, failed, orderId, busy, run }: PanelProps & { called
           <TruckIcon aria-hidden />
           {t("action.ship")}
         </Button>
-        <Button
-          variant="outline"
-          className="h-11 gap-2 text-base"
-          loading={busy === key("decision", "advance")}
-          disabled={busy !== null}
-          onClick={() => run("decision", { action: "advance" })}
-        >
-          <SendIcon aria-hidden />
-          {t("action.advance")}
-        </Button>
+        {!buyerCancelled && (
+          <Button
+            variant="outline"
+            className="h-11 gap-2 text-base"
+            loading={busy === key("decision", "advance")}
+            disabled={busy !== null}
+            onClick={() => run("decision", { action: "advance" })}
+          >
+            <SendIcon aria-hidden />
+            {t("action.advance")}
+          </Button>
+        )}
       </div>
     </section>
   );

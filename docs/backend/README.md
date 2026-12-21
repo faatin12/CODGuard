@@ -71,6 +71,7 @@ copy .env.example .env        # then set DEBUG=1; keys may stay empty in develop
 On macOS/Linux use `.venv/bin/python`. Admin: http://localhost:8000/admin/ (create an admin with `createsuperuser`).
 
 - **Demo login:** `demo@codguard.app` / `12345678`. Set `DEMO_PASSWORD` in `backend/.env` to change it, then run `seed_demo` again (orders are kept). `seed_demo --reset` rebuilds the demo data.
+- **Local admin login:** `admin@codguard.app` / `Admin@CODGuard2026!`. This is a local-development account and should be changed before production use.
 - **Tests:** `.\.venv\Scripts\python manage.py test`
 - **Startup:** `config/wsgi.py` loads the risk model in a background thread, because the first load takes about 6 s and would otherwise delay the first order after every restart.
 - **Retrain the model:** `.\.venv\Scripts\python -m ml.train` (rewrites `ml/model.joblib` and `ml/EVAL.md`; commit both).
@@ -86,6 +87,10 @@ All entry points call these. Nothing else writes orders.
 - `start_call(order, mode)` / `record_advance(order, payment_id)`: record the decision if none yet, then act. A paid advance sets `shipped`.
 - `record_call_result(call, ...)`: from the Retell webhook. `cancelled` → order `cancelled`; any other outcome → back to `assessed` for the seller (confirmed: press Ship; wrong_address: accept the corrected address; no_answer/unclear: shows in the Review tab).
 - `update_address(order, address)`: accepts a corrected address; re-scores district/thana but does not re-assess.
+- `cancel_order(order)`: marks an order `cancelled` (sets `resolved_at`). Rejects already cancelled (`order_cancelled`) and delivered/returned (`order_closed`).
+- `find_open_order_by_phone(seller, phone)`: hashes the normalized phone and finds the seller's newest active order (`new`, `assessed`, `calling`, `awaiting_advance`, `shipped`). Used by `orders/extract` to return `duplicate_of`.
+- `set_buyer_blocked(buyer, blocked)`: toggles `Buyer.blocked_by_seller` (per-seller warning flag only; never blocks orders).
+- `rotate_webhook_token(seller)`: generates a new `webhook_token`, immediately invalidating the previous URL.
 - `record_outcome(order, outcome)`: delivered/returned, from any state except `cancelled`. A later call corrects an earlier one. Outcomes feed the learned EV parameters (see [ai-and-decision.md](ai-and-decision.md)).
 
 All writes that fail because of the order's state raise `ServiceError`; the API answers `409 {"error": "<code>"}`.

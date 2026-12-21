@@ -22,7 +22,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ApiError, get, send } from "@/lib/api";
-import { countCall } from "@/lib/mock-calls";
 import { useT, type MessageKey } from "@/lib/i18n";
 import type { Me, Order } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -102,7 +101,6 @@ export function CallPanel({
     setPhase("connecting");
     try {
       const { access_token, call_id } = await send<{ access_token: string; call_id: string }>(`/api/orders/${order.id}/calls`, { mode });
-      countCall(order.id);
       onChange(await get<Order>(`/api/orders/${order.id}`)); // now `calling`, which starts the page polling
       if (mode === "phone") return waitForOutcome();
       const web = new RetellWebClient();

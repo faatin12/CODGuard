@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
-import useSWR from "swr";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ApiError, get, send } from "@/lib/api";
 import { loadDraft, saveDraft } from "@/lib/draft";
 import { useT } from "@/lib/i18n";
-import type { Order, Page } from "@/lib/types";
+import type { DuplicateRef, Order } from "@/lib/types";
 
 export type OrderFields = Record<
   "name" | "phone" | "address" | "product" | "price" | "quantity" | "profit",
@@ -34,17 +33,19 @@ type Props = {
   initial: OrderFields;
   draftKey: string;
   rawText?: string;
+  duplicateOf?: DuplicateRef | null;
   onCreated: (order: Order) => void;
 };
 
 const NUMBER = { type: "number", inputMode: "decimal", step: "any" } as const;
 
-export function OrderForm({ initial, draftKey, rawText, onCreated }: Props) {
+export function OrderForm({ initial, draftKey, rawText, duplicateOf, onCreated }: Props) {
   const { t, errorText } = useT();
   const id = useId();
   const [fields, setFields] = useState(initial);
   const [invalid, setInvalid] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [liveDup, setLiveDup] = useState<DuplicateRef | null>(null);
 
   // Load first, then save: the load effect must run before the first save overwrites the draft.
   useEffect(() => {
@@ -59,6 +60,34 @@ export function OrderForm({ initial, draftKey, rawText, onCreated }: Props) {
       JSON.stringify(fields) === JSON.stringify(initial) ? null : fields,
     );
   }, [draftKey, fields, initial]);
+
+  // On the manual Form tab (no extraction result), check the server for an open order on this phone.
+  useEffect(() => {
+    if (duplicateOf !== undefined) return;
+    const digits = fields.phone
+      .replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)))
+      .replace(/\D/g, "");
+    if (digits.length < 10) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLiveDup(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await get<{ duplicate_of: DuplicateRef | null }>(
+          `/api/orders/duplicate?phone=${encodeURIComponent(fields.phone)}`,
+        );
+        if (!cancelled) setLiveDup(res.duplicate_of);
+      } catch {
+        if (!cancelled) setLiveDup(null);
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [duplicateOf, fields.phone]);
 
   async function submit() {
     setBusy(true);
@@ -138,7 +167,7 @@ export function OrderForm({ initial, draftKey, rawText, onCreated }: Props) {
         submit();
       }}
     >
-      <DuplicateWarning phone={fields.phone} name={fields.name} />
+      <DuplicateWarning duplicate={duplicateOf !== undefined ? duplicateOf : liveDup} />
       <div className="grid gap-4 sm:grid-cols-2">
         {field("phone", { type: "tel", required: true, maxLength: 40 })}
         {field("name", { maxLength: 120 })}
@@ -164,32 +193,16 @@ export function OrderForm({ initial, draftKey, rawText, onCreated }: Props) {
   );
 }
 
-const OPEN = ["new", "assessed", "calling", "awaiting_advance", "shipped"];
-
-// Mockup: stored phones are masked, so a match is the last 3 digits plus the same name.
-// shortcut: checks only the newest page of orders and can miss or over-match; replace with Extracted.duplicate_of (ux-flows.md 8.2).
-function DuplicateWarning({ phone, name }: { phone: string; name: string }) {
+function DuplicateWarning({ duplicate }: { duplicate: DuplicateRef | null }) {
   const { t } = useT();
-  const { data } = useSWR<Page<Order>>("/api/orders?page=1", get);
-  const digits = phone
-    .replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)))
-    .replace(/\D/g, "");
-  const who = name.trim().toLowerCase();
-  if (digits.length < 10 || !who) return null;
-  const same = data?.results.find(
-    (o) =>
-      OPEN.includes(o.status) &&
-      o.buyer.phone_masked.endsWith(digits.slice(-3)) &&
-      o.buyer.name.trim().toLowerCase() === who,
-  );
-  if (!same) return null;
+  if (!duplicate) return null;
   return (
     <Alert className="border-warning/50 bg-warning/15 text-foreground">
       <TriangleAlertIcon aria-hidden />
       <AlertTitle>{t("dup.title")}</AlertTitle>
       <AlertDescription className="text-foreground/80">
-        {t("dup.text", { id: same.id, status: t(`status.${same.status}`) })}{" "}
-        <Link href={`/orders/${same.id}`} className="font-medium underline">
+        {t("dup.text", { id: duplicate.id, status: t(`status.${duplicate.status}`) })}{" "}
+        <Link href={`/orders/${duplicate.id}`} className="font-medium underline">
           {t("dup.open")}
         </Link>
       </AlertDescription>

@@ -1,0 +1,1035 @@
+openapi: 3.0.3
+info:
+  title: CODGuard API
+  version: "1.0"
+  description: |
+    Backend API for CODGuard: risk assessment and next-step recommendation (ship, call, advance)
+    for cash-on-delivery orders.
+
+    **Conventions**
+    - Every path is under `/api/`, **without a trailing slash**. JSON unless noted.
+    - Auth is a Django session cookie (`sessionid`). Unsafe methods (POST, PATCH) also need the
+      `X-CSRFToken` header, with the value of the `csrftoken` cookie set by `GET /api/auth/csrf`.
+      The two webhooks are the exceptions.
+    - Not logged in: `401`. Validation error: `400` with `{field: [messages]}`.
+      Action not allowed in the order's current state: `409 {"error": "<code>"}`.
+    - Lists are paginated: `{count, next, previous, results}`, 50 per page, `?page=2`.
+    - Stored phones are always masked in responses (`01X****678`). Only `orders/extract` echoes the phone
+      the seller just pasted.
+    - Control orders (`is_control: true`) always have `assessment: null`, so the pilot comparison stays valid.
+
+    Source of truth: `docs/integration/api-contract.md` in the repository.
+servers:
+  - url: https://codguard.fieas.com
+    description: Production
+  - url: http://localhost:8000
+    description: Local development (runserver)
+tags:
+  - name: Health
+  - name: Auth
+  - name: Seller
+  - name: Buyers
+  - name: Orders
+  - name: Order actions
+  - name: Import
+  - name: Reports
+  - name: Demo
+  - name: Webhooks
+security:
+  - session: []
+    csrf: []
+
+paths:
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Uptime check
+      security: []
+      responses:
+        "200":
+          description: Server is up
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+
+  # ------------------------------------------------------------------ auth
+  /api/auth/csrf:
+    get:
+      tags: [Auth]
+      summary: Set the csrftoken cookie
+      description: Call once before the first POST. The cookie value goes into the `X-CSRFToken` header.
+      security: []
+      responses:
+        "204": { description: Cookie set }
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in with email and password
+      security: [{ csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: Logged in; the session cookie is set
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserPayload" }
+        "400":
+          description: Wrong email or password (`invalid_credentials`), or a field error
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { error: invalid_credentials }
+        "429":
+          description: Too many failed attempts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { error: too_many_attempts }
+
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Create a seller account
+      description: |
+        Creates the user and the seller, then logs the seller in.
+        Limited to 5 per hour per IP. Answers `404` when `REGISTRATION_ENABLED=0`.
+      security: [{ csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shop_name, email, password]
+              properties:
+                shop_name: { type: string, minLength: 1, maxLength: 120, description: Trimmed }
+                email: { type: string, format: email }
+                password: { type: string, format: password, description: Must pass Django's password validators }
+      responses:
+        "201":
+          description: Created and logged in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserPayload" }
+        "400":
+          description: 'Field errors, or `{"error": "email_taken"}` (any case)'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/Error"
+                  - $ref: "#/components/schemas/FieldErrors"
+        "404": { description: Registration is turned off }
+        "429":
+          description: More than 5 sign-ups per hour from this IP. Has a `Retry-After` header.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { error: too_many_attempts }
+
+  /api/auth/demo:
+    post:
+      tags: [Auth]
+      summary: Log in to the demo account (no password)
+      description: Answers `404` unless the server runs with `DEMO_MODE=1`.
+      security: [{ csrf: [] }]
+      responses:
+        "200":
+          description: Logged in as the demo seller
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserPayload" }
+        "404": { description: Demo mode is off }
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Log out
+      responses:
+        "204": { description: Logged out }
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user, seller and server flags
+      responses:
+        "200":
+          description: The logged-in user
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/UserPayload"
+                  - type: object
+                    properties:
+                      demo_mode: { type: boolean }
+                      phone_calls_enabled: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/auth/password:
+    post:
+      tags: [Auth]
+      summary: Change password
+      description: The session stays logged in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string, format: password }
+                new_password: { type: string, format: password }
+      responses:
+        "204": { description: Changed }
+        "400":
+          description: 'Wrong current password (`invalid_credentials`) or weak new password (`{new_password: [...]}`)'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/Error"
+                  - $ref: "#/components/schemas/FieldErrors"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ------------------------------------------------------------------ seller
+  /api/seller/settings:
+    get:
+      tags: [Seller]
+      summary: Read the seller's settings
+      responses:
+        "200":
+          description: Settings, webhook token and learned rates
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SellerSettingsOut" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    patch:
+      tags: [Seller]
+      summary: Update some settings
+      description: Partial update. Send only the fields to change. `webhook_token` is read-only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SellerSettings" }
+      responses:
+        "200":
+          description: The updated settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SellerSettingsOut" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/seller/webhook/rotate:
+    post:
+      tags: [Seller]
+      summary: Issue a new store webhook token
+      description: The old webhook URL stops working immediately.
+      responses:
+        "200":
+          description: The new token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  webhook_token: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ------------------------------------------------------------------ buyers
+  /api/buyers/{id}/block:
+    post:
+      tags: [Buyers]
+      summary: Flag or unflag a buyer
+      description: A seller-scoped warning flag only. It never blocks orders.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                blocked: { type: boolean, default: true }
+      responses:
+        "200":
+          description: The buyer's new flag
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer }
+                  blocked_by_seller: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: No such buyer for this seller }
+
+  # ------------------------------------------------------------------ orders
+  /api/orders/extract:
+    post:
+      tags: [Orders]
+      summary: Pull order fields out of a pasted chat
+      description: 'Nothing is saved. Uses the LLM when configured, otherwise a regex fallback (`llm_used: false`).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, maxLength: 10000 }
+      responses:
+        "200":
+          description: Extracted fields
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Extracted" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/orders/extract-image:
+    post:
+      tags: [Orders]
+      summary: Transcribe a chat screenshot to text
+      description: |
+        Nothing is saved. The frontend then sends the returned `text` to `orders/extract`.
+        Limited to 30 per hour per seller.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: { type: string, format: binary, description: "PNG, JPG or WebP, max 4 MB" }
+      responses:
+        "200":
+          description: The transcribed chat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text: { type: string }
+        "400": { description: "Not an image, or larger than 4 MB" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422":
+          description: Nothing readable in the image
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { error: transcribe_failed }
+        "429": { description: Hourly limit reached }
+        "503":
+          description: AI not configured (no `OPENROUTER_API_KEY` or model)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { error: ai_not_configured }
+
+  /api/orders/duplicate:
+    get:
+      tags: [Orders]
+      summary: Find an open order for the same phone
+      parameters:
+        - name: phone
+          in: query
+          required: true
+          schema: { type: string, example: "01712345678" }
+      responses:
+        "200":
+          description: The newest open order for this seller and phone, or null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  duplicate_of: { $ref: "#/components/schemas/DuplicateRef" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/orders:
+    get:
+      tags: [Orders]
+      summary: List orders
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/OrderStatus" }
+        - name: recommended
+          in: query
+          description: Only non-control orders with this recommendation
+          schema: { $ref: "#/components/schemas/Action" }
+        - name: review
+          in: query
+          description: "`1`: only orders that need the seller (uncertain and undecided, waiting on a call or advance, or a call without a clean confirmation)"
+          schema: { type: string, enum: ["1", "true"] }
+        - name: overridden
+          in: query
+          description: "`1`: only orders where the seller chose differently from the recommendation"
+          schema: { type: string, enum: ["1", "true"] }
+        - $ref: "#/components/parameters/Page"
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        "200":
+          description: A page of orders
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      results:
+                        type: array
+                        items: { $ref: "#/components/schemas/Order" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Orders]
+      summary: Create an order (form or paste)
+      description: The order is assessed right away. Source is `paste` when `raw_text` is given, otherwise `form`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/OrderInput"
+                - type: object
+                  properties:
+                    raw_text: { type: string, nullable: true, maxLength: 10000, description: The pasted chat }
+      responses:
+        "201":
+          description: The created, assessed order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/orders/{id}:
+    get:
+      tags: [Orders]
+      summary: Get one order
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  # ------------------------------------------------------------------ order actions
+  /api/orders/{id}/decision:
+    post:
+      tags: [Order actions]
+      summary: Record the seller's choice
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { $ref: "#/components/schemas/Action" }
+                note: { type: string, maxLength: 300 }
+      responses:
+        "200": { $ref: "#/components/responses/OrderOk" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/orders/{id}/calls:
+    post:
+      tags: [Order actions]
+      summary: Start an AI confirmation call
+      description: |
+        `web` returns an `access_token` for the browser call widget. `phone` dials the buyer
+        and needs `PHONE_CALLS_ENABLED`. The result arrives later through `hooks/retell`.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode: { type: string, enum: [web, phone] }
+      responses:
+        "201":
+          description: Call created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  call_id: { type: string }
+                  access_token: { type: string, nullable: true }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`order_not_callable` (status is not assessed or calling) or `phone_calls_disabled`"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "502":
+          description: The call provider failed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { error: call_provider_error }
+        "503":
+          description: No Retell keys on the server
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { error: calls_not_configured }
+
+  /api/orders/{id}/advance:
+    post:
+      tags: [Order actions]
+      summary: Record an advance payment
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [payment_id]
+              properties:
+                payment_id: { type: string, maxLength: 100, description: "bKash/Nagad transaction id" }
+      responses:
+        "200": { $ref: "#/components/responses/OrderOk" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/orders/{id}/outcome:
+    post:
+      tags: [Order actions]
+      summary: Record delivered or returned
+      description: Also allowed on `delivered` or `returned`, to fix a wrong tap. `409 order_cancelled` if cancelled.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome]
+              properties:
+                outcome: { type: string, enum: [delivered, returned] }
+      responses:
+        "200": { $ref: "#/components/responses/OrderOk" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/orders/{id}/address:
+    post:
+      tags: [Order actions]
+      summary: Replace the address
+      description: Usually a corrected address from a call. The order is not re-assessed.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address]
+              properties:
+                address: { type: string, maxLength: 500 }
+      responses:
+        "200": { $ref: "#/components/responses/OrderOk" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/orders/{id}/cancel:
+    post:
+      tags: [Order actions]
+      summary: Cancel an order
+      description: "`409 order_closed` if delivered or returned; `409 order_cancelled` if already cancelled."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { $ref: "#/components/responses/OrderOk" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  # ------------------------------------------------------------------ import
+  /api/orders/import:
+    post:
+      tags: [Import]
+      summary: Import orders from CSV
+      description: |
+        Header `name,phone,address,product,price[,profit,quantity]`, at most 500 rows.
+        Valid rows are created even when others fail. Row 1 is the header.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/CsvUpload" }
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created: { type: integer }
+                  errors: { type: array, items: { $ref: "#/components/schemas/RowError" } }
+        "400":
+          description: 'No file, or more than 500 rows (`{"error": "too_many_rows", "max": 500}`)'
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/orders/outcomes/import:
+    post:
+      tags: [Import]
+      summary: Import delivery outcomes from CSV
+      description: |
+        Header `order_id,outcome[,phone_last3]`, at most 500 rows. `outcome` is `delivered` or `returned`.
+        When `phone_last3` is given it must match the buyer. Row errors: `order_not_found`, `phone_mismatch`,
+        `order_cancelled`, `invalid_outcome`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/CsvUpload" }
+      responses:
+        "200":
+          description: Import result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated: { type: integer }
+                  errors: { type: array, items: { $ref: "#/components/schemas/RowError" } }
+        "400": { description: "No file, or more than 500 rows" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ------------------------------------------------------------------ reports
+  /api/reports/summary:
+    get:
+      tags: [Reports]
+      summary: Results for a date range
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Summary" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  # ------------------------------------------------------------------ demo
+  /api/demo/simulate-outcomes:
+    post:
+      tags: [Demo]
+      summary: Fill in made-up outcomes for the demo seller
+      description: Answers `404` unless `DEMO_MODE=1`.
+      responses:
+        "200":
+          description: Number of orders updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { description: Demo mode is off }
+
+  # ------------------------------------------------------------------ webhooks
+  /api/hooks/orders/{webhook_token}:
+    post:
+      tags: [Webhooks]
+      summary: Store webhook (create an order from a shop)
+      description: No session or CSRF. The token in the URL identifies the seller. Limited to 60 per minute.
+      security: []
+      parameters:
+        - name: webhook_token
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderInput" }
+            example: { name: "Rahim", phone: "01712345678", address: "House 5, Road 2, Mirpur 10, Dhaka", product: "Panjabi", price: 1200, profit: 300 }
+      responses:
+        "201":
+          description: Order created and assessed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { description: Unknown token }
+        "429": { description: Rate limit reached }
+
+  /api/hooks/retell:
+    post:
+      tags: [Webhooks]
+      summary: Retell call events
+      description: |
+        Called by Retell, not by the frontend. The `x-retell-signature` header is checked against the raw body
+        with `RETELL_API_KEY`. Events for unknown calls are ignored with `204`.
+      security: []
+      parameters:
+        - name: x-retell-signature
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: Retell webhook event }
+      responses:
+        "204": { description: Accepted }
+        "400": { description: Body is not JSON }
+        "401": { description: Bad signature }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: sessionid
+      description: Django session cookie, set by `auth/login`, `auth/register` or `auth/demo`.
+    csrf:
+      type: apiKey
+      in: header
+      name: X-CSRFToken
+      description: Value of the `csrftoken` cookie (from `GET /api/auth/csrf`). Needed on POST and PATCH.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+
+  responses:
+    Unauthorized:
+      description: Not logged in
+    NotFound:
+      description: No such order for this seller
+    ValidationError:
+      description: Field errors
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/FieldErrors" }
+    Conflict:
+      description: "Not allowed in the order's current state: `order_closed`, `order_cancelled`, `order_not_callable`, `phone_calls_disabled`, `invalid_outcome`"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: order_closed }
+    OrderOk:
+      description: The updated order
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Order" }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, example: order_closed }
+    FieldErrors:
+      type: object
+      additionalProperties:
+        type: array
+        items: { type: string }
+      example: { phone: ["Not a Bangladesh mobile number."] }
+    RowError:
+      type: object
+      properties:
+        row: { type: integer, description: "Row 1 is the header" }
+        msg: { type: string }
+    Page:
+      type: object
+      properties:
+        count: { type: integer }
+        next: { type: string, nullable: true }
+        previous: { type: string, nullable: true }
+    CsvUpload:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary }
+
+    UserPayload:
+      type: object
+      properties:
+        user:
+          type: object
+          properties:
+            id: { type: integer }
+            email: { type: string }
+        seller:
+          type: object
+          nullable: true
+          properties:
+            id: { type: integer }
+            shop_name: { type: string }
+
+    SellerSettings:
+      type: object
+      properties:
+        shop_name: { type: string, maxLength: 120 }
+        default_margin: { type: number, minimum: 0, description: "Profit (৳) used when an order has none" }
+        return_cost: { type: number, minimum: 0, description: "Cost of one return (৳)" }
+        call_cost: { type: number, minimum: 0, description: "Cost of one call (৳)" }
+        advance_amount: { type: number, minimum: 0, description: "Advance asked from the buyer (৳)" }
+        p_confirm_default: { type: number, minimum: 0, maximum: 1, description: "a: chance a call confirms" }
+        p_return_after_call: { type: number, minimum: 0, maximum: 1, description: "p_c: return chance after a confirming call" }
+        p_pay_advance_default: { type: number, minimum: 0, maximum: 1, description: "b: chance the buyer pays an advance" }
+        p_return_after_adv: { type: number, minimum: 0, maximum: 1, description: "p_a: return chance after an advance" }
+        uncertain_band: { type: number, minimum: 0, description: "৳ gap between the top two EVs below which a result is uncertain" }
+        control_share: { type: number, minimum: 0, maximum: 1, description: "Share of orders kept as control" }
+    SellerSettingsOut:
+      allOf:
+        - $ref: "#/components/schemas/SellerSettings"
+        - type: object
+          properties:
+            webhook_token: { type: string, readOnly: true }
+            learned:
+              type: object
+              description: Rates observed from this seller's own outcomes. A rate is null until there is data.
+              properties:
+                a: { type: number, nullable: true }
+                p_c: { type: number, nullable: true }
+                b: { type: number, nullable: true }
+                p_a: { type: number, nullable: true }
+                n:
+                  type: object
+                  properties:
+                    a: { type: integer }
+                    p_c: { type: integer }
+                    b: { type: integer }
+                    p_a: { type: integer }
+                min_n: { type: integer }
+
+    Action:
+      type: string
+      enum: [ship, call, advance]
+    OrderStatus:
+      type: string
+      enum: [new, assessed, calling, awaiting_advance, shipped, delivered, returned, cancelled]
+
+    OrderInput:
+      type: object
+      required: [phone, price]
+      properties:
+        name: { type: string, maxLength: 120 }
+        phone: { type: string, maxLength: 40, description: "A Bangladesh mobile number, any common format" }
+        address: { type: string, maxLength: 500 }
+        product: { type: string, maxLength: 200 }
+        price: { type: number, minimum: 1, maximum: 10000000 }
+        profit: { type: number, nullable: true, description: "Falls back to the seller's default margin" }
+        quantity: { type: integer, minimum: 1, maximum: 1000, default: 1 }
+
+    DuplicateRef:
+      type: object
+      nullable: true
+      properties:
+        id: { type: integer }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        created_at: { type: string, format: date-time }
+
+    Order:
+      type: object
+      properties:
+        id: { type: integer }
+        source: { type: string, enum: [paste, form, csv, webhook] }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        buyer:
+          type: object
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            phone_masked: { type: string, example: "01X****678" }
+            prior_delivered: { type: integer }
+            prior_returns: { type: integer }
+            blocked_by_seller: { type: boolean }
+        product: { type: string }
+        quantity: { type: integer }
+        price: { type: number }
+        profit: { type: number, description: "Falls back to the seller's default margin" }
+        address_raw: { type: string }
+        district: { type: string, nullable: true }
+        thana: { type: string, nullable: true }
+        is_control: { type: boolean }
+        final_action:
+          type: string
+          enum: [ship, call, advance]
+          nullable: true
+          description: The seller's first choice. Also set on control orders.
+        assessment:
+          type: object
+          nullable: true
+          description: Always null on control orders
+          properties:
+            p_return: { type: number, description: "Predicted chance of return, 0 to 1" }
+            risk_level: { type: string, enum: [low, medium, high] }
+            ev:
+              type: object
+              description: Expected value of each action (৳)
+              properties:
+                ship: { type: number }
+                call: { type: number }
+                advance: { type: number }
+            recommended: { $ref: "#/components/schemas/Action" }
+            uncertain: { type: boolean }
+            reasons:
+              type: array
+              items:
+                type: object
+                properties:
+                  code: { type: string }
+                  bn: { type: string, description: Bangla }
+                  en: { type: string, description: English }
+            final_action:
+              type: string
+              enum: [ship, call, advance]
+              nullable: true
+            overridden: { type: boolean }
+        latest_call:
+          type: object
+          nullable: true
+          properties:
+            mode: { type: string, enum: [web, phone] }
+            status: { type: string, enum: [created, ongoing, ended, failed] }
+            outcome:
+              type: string
+              nullable: true
+              enum: [confirmed, cancelled, wrong_address, no_answer, unclear]
+            corrected_address: { type: string, nullable: true }
+        call_count: { type: integer }
+        events:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                enum: [created, assessed, decided, overridden, call_started, call_ended, advance_requested, advance_paid, shipped, outcome, cancelled]
+              at: { type: string, format: date-time, nullable: true }
+              detail: { type: string, nullable: true }
+        advance_payment_id: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    Extracted:
+      type: object
+      properties:
+        fields:
+          type: object
+          properties:
+            name: { type: string }
+            phone: { type: string }
+            address: { type: string }
+            product: { type: string }
+            price: { type: number, nullable: true }
+            quantity: { type: integer }
+        missing:
+          type: array
+          items: { type: string, enum: [name, phone, address, product, price] }
+        other_phones:
+          type: array
+          description: Extra numbers found in the chat
+          items: { type: string }
+        address_quality:
+          type: object
+          properties:
+            score: { type: number }
+            weak: { type: boolean }
+            district: { type: string, nullable: true }
+            thana: { type: string, nullable: true }
+        llm_used: { type: boolean, description: "false means the regex-only fallback ran" }
+        duplicate_of: { $ref: "#/components/schemas/DuplicateRef" }
+
+    Summary:
+      type: object
+      properties:
+        orders: { type: integer }
+        delivered: { type: integer }
+        returned: { type: integer }
+        return_rate: { type: number, description: "CODGuard (non-control) orders: returned / (delivered + returned)" }
+        control_return_rate: { type: number, nullable: true }
+        est_saved: { type: number, description: "Estimated money saved (৳)" }
+        est_saved_method:
+          type: string
+          enum: [control, expected]
+          description: "control: (control rate − CODGuard rate) × resolved orders × return cost, once both groups have 5+ outcomes. expected: sum of (EV of chosen action − EV of shipping)."
+        actions:
+          type: object
+          properties:
+            ship: { type: integer }
+            call: { type: integer }
+            advance: { type: integer }
+        overrides: { type: integer }
+        advance_by_district:
+          type: array
+          items:
+            type: object
+            properties:
+              district: { type: string }
+              asked: { type: integer }
+              total: { type: integer }

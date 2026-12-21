@@ -84,6 +84,15 @@ class WebhookTests(TestCase):
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, Order.Status.CANCELLED)
 
+    def test_failed_call_ended_returns_order_to_assessed(self):
+        with mock.patch("ai.retell.verify_signature", return_value=True):
+            resp = self.post({"event": "call_ended", "call": {
+                "call_id": "call_1", "call_status": "error", "disconnection_reason": "error_llm_websocket_open"}})
+        self.assertEqual(resp.status_code, 204)
+        self.call.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(self.call.status, CallAttempt.Status.FAILED)
+        self.assertEqual(self.order.status, Order.Status.ASSESSED)
 
 class SyncTests(TestCase):
     def test_waiting_call_is_filled_from_retell(self):

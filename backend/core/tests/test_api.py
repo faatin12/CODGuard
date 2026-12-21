@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 
 from core import demo, services
 from core.auth import MAX_ATTEMPTS, WINDOW
-from core.models import Assessment, LoginAttempt, Order, Seller
+from core.models import Assessment, CallAttempt, LoginAttempt, Order, Seller
 
 
 def make_seller(email, control_share=0.0) -> Seller:
@@ -148,6 +148,24 @@ class AuthTests(ApiTestCase):
         user.save()
         self.assertEqual(post().status_code, 404)
 
+    def test_superuser_login_creates_seller_profile(self):
+        user = get_user_model().objects.create_superuser(
+            "admin",
+            "admin@codguard.app",
+            "Admin@CODGuard2026!",
+        )
+        client = APIClient()
+        client.get("/api/auth/csrf")
+        response = client.post(
+            "/api/auth/login",
+            {"email": "admin@codguard.app", "password": "Admin@CODGuard2026!"},
+            format="json",
+            HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["seller"]["shop_name"], "CODGuard Admin")
+        self.assertTrue(hasattr(user, "seller"))
+
 
 class OrderFlowTests(ApiTestCase):
     def test_create_returns_assessment_with_masked_phone(self):
@@ -272,6 +290,117 @@ class OrderFlowTests(ApiTestCase):
         resp = self.client.post(f"/api/orders/{order['id']}/address",
                                 {"address": "House 3, Satmatha, Bogura"}, format="json")
         self.assertEqual(resp.json()["thana"], "Satmatha")
+
+    def test_cancel_order_and_guards(self):
+        order = self.create()
+        resp = self.client.post(f"/api/orders/{order['id']}/cancel")
+        self.assertEqual((resp.status_code, resp.json()["status"]), (200, "cancelled"))
+        self.assertTrue(any(e["type"] == "cancelled" and e["at"] for e in resp.json()["events"]))
+        again = self.client.post(f"/api/orders/{order['id']}/cancel")
+        self.assertEqual((again.status_code, again.json()["error"]), (409, "order_cancelled"))
+
+        shipped = self.create()
+        self.client.post(f"/api/orders/{shipped['id']}/outcome", {"outcome": "delivered"}, format="json")
+        closed = self.client.post(f"/api/orders/{shipped['id']}/cancel")
+        self.assertEqual((closed.status_code, closed.json()["error"]), (409, "order_closed"))
+
+    def test_fix_outcome_switches_delivered_and_returned(self):
+        order = self.create()
+        self.client.post(f"/api/orders/{order['id']}/outcome", {"outcome": "delivered"}, format="json")
+        fixed = self.client.post(f"/api/orders/{order['id']}/outcome", {"outcome": "returned"}, format="json")
+        self.assertEqual((fixed.status_code, fixed.json()["status"]), (200, "returned"))
+
+    def test_call_count_and_events(self):
+        order = self.create()
+        obj = Order.objects.get(pk=order["id"])
+        CallAttempt.objects.create(order=obj, retell_call_id="c1", mode="web", status="ended", outcome="no_answer")
+        CallAttempt.objects.create(order=obj, retell_call_id="c2", mode="web", status="ended", outcome="confirmed")
+        data = self.client.get(f"/api/orders/{order['id']}").json()
+        self.assertEqual(data["call_count"], 2)
+        event_types = [e["type"] for e in data["events"]]
+        self.assertIn("created", event_types)
+        self.assertIn("assessed", event_types)
+        self.assertEqual(event_types.count("call_started"), 2)
+        self.assertEqual(event_types.count("call_ended"), 2)
+
+    def test_extract_reports_duplicate_open_order_only_for_same_seller(self):
+        other = make_seller("other@example.com")
+        services.create_order(other, {**ORDER, "phone": demo.SAMPLES["C"]["phone"]}, source="form")
+        first = self.client.post("/api/orders/extract", {"text": demo.SAMPLES["C"]["chat"]}, format="json").json()
+        self.assertIsNone(first["duplicate_of"])
+
+        created = self.create(phone=demo.SAMPLES["C"]["phone"])
+        second = self.client.post("/api/orders/extract", {"text": demo.SAMPLES["C"]["chat"]}, format="json").json()
+        self.assertEqual(second["duplicate_of"]["id"], created["id"])
+        self.assertEqual(second["duplicate_of"]["status"], "assessed")
+
+        self.client.post(f"/api/orders/{created['id']}/outcome", {"outcome": "delivered"}, format="json")
+        third = self.client.post("/api/orders/extract", {"text": demo.SAMPLES["C"]["chat"]}, format="json").json()
+        self.assertIsNone(third["duplicate_of"])
+
+    def test_control_order_events_hide_recommendation(self):
+        self.seller.control_share = 1.0
+        self.seller.save()
+        order = self.create()
+        self.assertNotIn("assessed", [e["type"] for e in order["events"]])
+        decided = self.client.post(f"/api/orders/{order['id']}/decision", {"action": "call"}, format="json").json()
+        event_types = [e["type"] for e in decided["events"]]
+        self.assertNotIn("assessed", event_types)
+        self.assertNotIn("overridden", event_types)
+        self.assertIn("decided", event_types)
+
+    def test_overridden_filter(self):
+        order = self.create()
+        rec = order["assessment"]["recommended"]
+        other = "advance" if rec != "advance" else "ship"
+        self.client.post(f"/api/orders/{order['id']}/decision", {"action": other}, format="json")
+        res = self.client.get("/api/orders?overridden=1").json()
+        self.assertEqual([o["id"] for o in res["results"]], [order["id"]])
+
+    def test_duplicate_check_endpoint(self):
+        self.assertIsNone(self.client.get("/api/orders/duplicate?phone=01712345678").json()["duplicate_of"])
+        created = self.create(phone="01712345678")
+        got = self.client.get("/api/orders/duplicate?phone=%2B880%201712-345678").json()["duplicate_of"]
+        self.assertEqual(got["id"], created["id"])
+
+    def test_buyer_block_flag_is_seller_scoped_and_non_blocking(self):
+        order = self.create()
+        buyer_id = order["buyer"]["id"]
+        resp = self.client.post(f"/api/buyers/{buyer_id}/block", {"blocked": True}, format="json")
+        self.assertEqual((resp.status_code, resp.json()["blocked_by_seller"]), (200, True))
+        refreshed = self.client.get(f"/api/orders/{order['id']}").json()
+        self.assertTrue(refreshed["buyer"]["blocked_by_seller"])
+        # Still allows shipping: the seller always decides.
+        self.assertEqual(self.client.post(f"/api/orders/{order['id']}/decision", {"action": "ship"},
+                                          format="json").status_code, 200)
+        # Other seller cannot toggle this buyer.
+        other = make_seller("c@example.com")
+        c = APIClient()
+        c.force_authenticate(other.user)
+        self.assertEqual(c.post(f"/api/buyers/{buyer_id}/block", {"blocked": False}, format="json").status_code, 404)
+
+    def test_rotate_webhook_token(self):
+        old = self.seller.webhook_token
+        resp = self.client.post("/api/seller/webhook/rotate")
+        self.assertEqual(resp.status_code, 200)
+        new = resp.json()["webhook_token"]
+        self.assertNotEqual(old, new)
+        self.assertEqual(APIClient().post(f"/api/hooks/orders/{old}", ORDER, format="json").status_code, 404)
+        self.assertEqual(APIClient().post(f"/api/hooks/orders/{new}", ORDER, format="json").status_code, 201)
+
+    def test_change_password_endpoint(self):
+        bad = self.client.post("/api/auth/password",
+                               {"current_password": "wrong", "new_password": "N3w-Strong-Password!"}, format="json")
+        self.assertEqual((bad.status_code, bad.json()["error"]), (400, "invalid_credentials"))
+        weak = self.client.post("/api/auth/password",
+                                {"current_password": "pw-123456!", "new_password": "123"}, format="json")
+        self.assertEqual(weak.status_code, 400)
+        self.assertIn("new_password", weak.json())
+        ok = self.client.post("/api/auth/password",
+                              {"current_password": "pw-123456!", "new_password": "N3w-Strong-Password!"}, format="json")
+        self.assertEqual(ok.status_code, 204)
+        self.seller.user.refresh_from_db()
+        self.assertTrue(self.seller.user.check_password("N3w-Strong-Password!"))
 
 
 class IsolationTests(ApiTestCase):

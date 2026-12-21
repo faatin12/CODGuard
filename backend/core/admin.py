@@ -13,8 +13,8 @@ class SellerAdmin(admin.ModelAdmin):
 
 @admin.register(Buyer)
 class BuyerAdmin(admin.ModelAdmin):
-    list_display = ("id", "name", "phone_masked", "seller")
-    list_filter = ("seller",)
+    list_display = ("id", "name", "phone_masked", "seller", "blocked_by_seller")
+    list_filter = ("seller", "blocked_by_seller")
     search_fields = ("name", "phone_last3")
     # Encrypted phone and its hash are never useful to read in the admin.
     exclude = ("phone_enc", "phone_hash")

@@ -178,7 +178,13 @@ export default function NewOrderPage() {
                 <section className="flex flex-col gap-4 border-t pt-6">
                   <h2 className="text-base font-semibold">{t("new.check")}</h2>
                   <ExtractNotes result={result} />
-                  <OrderForm draftKey="paste" initial={toFields(result)} rawText={chat.trim()} onCreated={created} />
+                  <OrderForm
+                    draftKey="paste"
+                    initial={toFields(result)}
+                    rawText={chat.trim()}
+                    duplicateOf={result.duplicate_of}
+                    onCreated={created}
+                  />
                 </section>
               )}
             </TabsContent>

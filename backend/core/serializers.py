@@ -45,20 +45,24 @@ class OrderSerializer(serializers.ModelSerializer):
     assessment = serializers.SerializerMethodField()
     final_action = serializers.SerializerMethodField()
     latest_call = serializers.SerializerMethodField()
+    call_count = serializers.SerializerMethodField()
+    events = serializers.SerializerMethodField()
     profit = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
         fields = ["id", "source", "status", "buyer", "product", "quantity", "price", "profit", "address_raw",
-                  "district", "thana", "is_control", "final_action", "assessment", "latest_call", "advance_payment_id",
-                  "created_at"]
+                  "district", "thana", "is_control", "final_action", "assessment", "latest_call", "call_count",
+                  "events", "advance_payment_id", "created_at"]
 
     def get_buyer(self, o):
         return {
+            "id": o.buyer_id,
             "name": o.buyer.name,
             "phone_masked": o.buyer.phone_masked,
             "prior_delivered": getattr(o, "prior_delivered", 0),
             "prior_returns": getattr(o, "prior_returns", 0),
+            "blocked_by_seller": o.buyer.blocked_by_seller,
         }
 
     def get_profit(self, o):
@@ -90,6 +94,37 @@ class OrderSerializer(serializers.ModelSerializer):
             return None
         c = calls[0]
         return {"mode": c.mode, "status": c.status, "outcome": c.outcome, "corrected_address": c.corrected_address}
+
+    def get_call_count(self, o):
+        return len(list(o.calls.all()))
+
+    def get_events(self, o):
+        # Built from stored fields and timestamps; control orders never reveal recommended/overridden.
+        def iso(dt):
+            return dt.isoformat() if dt else None
+
+        events = [{"type": "created", "at": iso(o.created_at), "detail": o.source}]
+        a = getattr(o, "assessment", None)
+        if a is not None and not o.is_control:
+            events.append({"type": "assessed", "at": iso(a.assessed_at), "detail": a.recommended})
+        if a is not None and a.final_action:
+            kind = "overridden" if (a.overridden and not o.is_control) else "decided"
+            events.append({"type": kind, "at": iso(a.decided_at), "detail": a.final_action})
+        for c in reversed(list(o.calls.all())):
+            events.append({"type": "call_started", "at": iso(c.created_at), "detail": c.mode})
+            if c.outcome or c.ended_at:
+                events.append({"type": "call_ended", "at": iso(c.ended_at), "detail": c.outcome})
+        if o.status == Order.Status.AWAITING_ADVANCE or o.advance_payment_id:
+            events.append({"type": "advance_requested", "at": None, "detail": None})
+        if o.advance_payment_id:
+            events.append({"type": "advance_paid", "at": None, "detail": o.advance_payment_id})
+        if o.status in {Order.Status.SHIPPED, Order.Status.DELIVERED, Order.Status.RETURNED}:
+            events.append({"type": "shipped", "at": None, "detail": None})
+        if o.status in {Order.Status.DELIVERED, Order.Status.RETURNED}:
+            events.append({"type": "outcome", "at": iso(o.resolved_at), "detail": o.status})
+        elif o.status == Order.Status.CANCELLED:
+            events.append({"type": "cancelled", "at": iso(o.resolved_at), "detail": None})
+        return events
 
 
 class SellerSettingsSerializer(serializers.ModelSerializer):
@@ -197,3 +232,20 @@ class AddressSerializer(serializers.Serializer):
 
 class FileSerializer(serializers.Serializer):
     file = serializers.FileField()
+
+
+class PasswordChangeSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_new_password(self, value):
+        user = self.context.get("user")
+        try:
+            validate_password(value, user)
+        except DjangoValidationError as e:
+            raise serializers.ValidationError(list(e.messages))
+        return value
+
+
+class BlockBuyerSerializer(serializers.Serializer):
+    blocked = serializers.BooleanField(default=True)

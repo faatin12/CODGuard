@@ -21,6 +21,7 @@ Buyer
   phone_enc                Fernet-encrypted full phone (needed to place calls)
   phone_last3              for masked display "01X****123"
   name
+  blocked_by_seller        bool, seller-side warning flag only (never blocks orders)
 
 Order
   seller FK, buyer FK
